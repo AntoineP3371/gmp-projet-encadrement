@@ -71,7 +71,14 @@
 
   function render(root) {
     const c = PE.state.common;
-    const srcs = PE.sortedSources();
+    // seuls les agendas rendus actifs (page Agendas) sont proposés ; un agenda
+    // désactivé depuis est retiré de la sélection.
+    const srcs = PE.sortedSources().filter((s) => s.enabled !== false);
+    const activeIds = srcs.map((s) => s.id);
+    if (c.selected.some((id) => activeIds.indexOf(id) === -1)) {
+      c.selected = c.selected.filter((id) => activeIds.indexOf(id) !== -1);
+      PE.save();
+    }
 
     root.innerHTML = `
       <div class="view-head">
@@ -82,7 +89,8 @@
       <div class="panel">
         <div class="row" style="align-items:flex-start">
           <div class="stack">
-            <span class="muted">Agendas a comparer</span>
+            <span class="muted">Agendas a comparer <span class="muted" style="font-size:11px">(agendas actifs de l'onglet Agendas)</span></span>
+            ${srcs.length ? '' : '<span class="muted">Aucun agenda actif : activez-en dans l\'onglet Agendas.</span>'}
             ${srcs.map((s) => `
               <label class="period-tag">
                 <input type="checkbox" class="cm-src" value="${s.id}" ${c.selected.indexOf(s.id) !== -1 ? 'checked' : ''} />

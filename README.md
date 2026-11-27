@@ -124,7 +124,8 @@ et durée totale, dont heures encadrées, séances en autonomie et séances « �
 (non comptées), d'après l'affectation courante.
 
 ### 3. Onglet *Périodes communes*
-Cochez ≥ 2 agendas, choisissez :
+Cochez ≥ 2 agendas — seuls les **agendas actifs** (onglet *Agendas*) sont proposés ;
+désactiver un agenda le retire de la sélection — puis choisissez :
 - *Créneaux libres communs* : moments où **aucun** des agendas n'a d'événement,
   dans la fenêtre horaire de travail ;
 - *Créneaux occupés communs* : intersection des périodes occupées.
@@ -340,8 +341,12 @@ créneau libre, `— X h seulement` = disponibilité partielle, `— hors équip
 modification manuelle est verrouillée et survit au prochain *Affecter
 automatiquement*.
 
-**Séance déjà dans l'agenda d'un encadrant affecté** : si l'un des encadrants
-affectés a, dans son propre agenda, un événement qui **correspond à la séance**,
+**Séance déjà dans l'agenda d'un encadrant** : elle lui est **affectée
+automatiquement** (et verrouillée) dès que son agenda la contient — au chargement des
+agendas, à l'ouverture d'*Affectation* / *Calendrier* et à *Affecter automatiquement*.
+Sont ignorées les séances *à déplacer*, *en autonomie* ou *validées*, ainsi que les
+encadrants **retirés à la main** (ré-ajoutez-les pour annuler ; *Tout effacer* réinitialise
+ces retraits). Quand un encadrant affecté a, dans son propre agenda, un événement qui **correspond à la séance**,
 son **nom est surligné en vert foncé** (`✓ dans son agenda`) et un badge
 *agenda ✓* apparaît dans *Statut*. Cet événement d'agenda n'est alors **pas
 compté comme un conflit** : la ligne ne passe pas en rouge et le statut n'indique

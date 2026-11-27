@@ -82,6 +82,7 @@
         toMove: {},           // sessionId -> true  (seance "a deplacer" : ignoree par l'affectation auto)
         validated: {},        // sessionId -> true  (encadrement fige : encadrants verrouilles, non touches par l'auto ni un rafraichissement)
         altSup: {},           // sessionId -> "nom"  (encadrant hors liste, saisi a la main)
+        agendaOptOut: {},     // sessionId -> [teacherId]  (encadrant retiré à la main alors que la séance est dans son agenda : ne pas le réaffecter)
         comment: {},          // sessionId -> "texte libre"
         visibleProjects: null,// null = tous ; sinon [projectId] affiches dans "Repartition des seances"
         hardOnly: false,      // n'afficher que les seances sans encadrant pleinement disponible
@@ -124,6 +125,7 @@
     if (dsch.toMove && typeof dsch.toMove === 'object') s.scheduling.toMove = dsch.toMove;
     if (dsch.validated && typeof dsch.validated === 'object') s.scheduling.validated = dsch.validated;
     if (dsch.altSup && typeof dsch.altSup === 'object') s.scheduling.altSup = dsch.altSup;
+    if (dsch.agendaOptOut && typeof dsch.agendaOptOut === 'object') s.scheduling.agendaOptOut = dsch.agendaOptOut;
     if (dsch.comment && typeof dsch.comment === 'object') s.scheduling.comment = dsch.comment;
     if (Array.isArray(dsch.visibleProjects)) s.scheduling.visibleProjects = dsch.visibleProjects;
     s.scheduling.hardOnly = !!dsch.hardOnly;
@@ -236,7 +238,7 @@
       sch.locked[sid] = (sch.locked[sid] || []).filter((tid) => !ids.has(tid));
       if (!sch.locked[sid].length) delete sch.locked[sid];
     });
-    ['noSup', 'toMove', 'validated', 'altSup', 'comment'].forEach((k) => {
+    ['noSup', 'toMove', 'validated', 'altSup', 'agendaOptOut', 'comment'].forEach((k) => {
       Object.keys(sch[k] || {}).forEach((sid) => { if (!validSessionIds.has(sid)) delete sch[k][sid]; });
     });
     if (Array.isArray(sch.visibleProjects)) {
@@ -499,6 +501,7 @@
     },
     addTeacher(sid, tid) {
       const sch = PE.state.scheduling;
+      PE.sched.clearOptOut(sid, tid);
       if (sch.noSup && sch.noSup[sid]) {
         delete sch.noSup[sid];
         if (sch.validated) delete sch.validated[sid]; // autonomie validée -> n'est plus valable
@@ -512,6 +515,21 @@
       const a = PE.assignments();
       if (a[sid]) a[sid] = a[sid].filter((x) => x !== tid);
       PE.sched.unlock(sid, tid);
+      PE.sched.optOut(sid, tid);
+    },
+    /* Retrait volontaire d'un encadrant : s'il figure dans son agenda, on ne le
+       réaffecte pas automatiquement (voir PE.applyAgendaMatches). */
+    optOut(sid, tid) {
+      const sch = PE.state.scheduling;
+      sch.agendaOptOut = sch.agendaOptOut || {};
+      const l = sch.agendaOptOut[sid] = sch.agendaOptOut[sid] || [];
+      if (l.indexOf(tid) === -1) l.push(tid);
+    },
+    clearOptOut(sid, tid) {
+      const o = PE.state.scheduling.agendaOptOut;
+      if (!o || !o[sid]) return;
+      o[sid] = o[sid].filter((x) => x !== tid);
+      if (!o[sid].length) delete o[sid];
     },
     /* valide / dé-valide une séance. `autonomous` : la séance est en autonomie
        (déclarée, ou implicite sur un projet en encadrement partiel) -> on la
@@ -541,6 +559,38 @@
       sch.toMove[sid] = true;
       return true;
     }
+  };
+
+  /* Affectation automatique « agenda » : une séance de projet qui figure dans
+     l'agenda d'un encadrant (même intitulé + recouvrement horaire) lui est
+     affectée d'office et verrouillée (affichée en vert « ✓ dans son agenda »).
+     Ignorées : séances « à déplacer », en autonomie (déclarée) ou validées, et
+     les couples retirés à la main (agendaOptOut). Idempotent ; renvoie true si
+     l'affectation a changé (l'appelant sauvegarde alors). */
+  PE.applyAgendaMatches = function () {
+    const sch = PE.state.scheduling;
+    const T = PE.teacherModels().filter((t) => t.events && t.events.length);
+    if (!T.length) return false;
+    const a = PE.assignments();
+    const toMove = sch.toMove || {};
+    const noSup = sch.noSup || {};
+    const validated = sch.validated || {};
+    const opt = sch.agendaOptOut || {};
+    let changed = false;
+    PE.sessions().forEach((s) => {
+      if (toMove[s.id] || noSup[s.id] || validated[s.id]) return;
+      T.forEach((t) => {
+        if ((opt[s.id] || []).indexOf(t.id) !== -1) return;
+        if (!PE.teacherHasSessionInAgenda(t, s)) return;
+        const cur = a[s.id] || [];
+        const locked = ((sch.locked || {})[s.id] || []).indexOf(t.id) !== -1;
+        if (cur.indexOf(t.id) !== -1 && locked) return;
+        if (cur.indexOf(t.id) === -1) { a[s.id] = cur.concat([t.id]); }
+        PE.sched.lock(s.id, t.id);
+        changed = true;
+      });
+    });
+    return changed;
   };
 
   /* Team = { teacherId: { on: bool, w: number } } for a project.
@@ -605,6 +655,8 @@
       b.classList.toggle('active', b.dataset.tab === tab);
     });
     const view = PE.views[tab] || PE.views.sources;
+    // séances présentes dans l'agenda d'un encadrant -> affectées d'office (toutes vues)
+    if (['scheduling', 'calendar', 'planning', 'assistant'].indexOf(tab) !== -1 && PE.applyAgendaMatches()) PE.save();
     view.render(c);
     lastRenderedTab = tab;
     if (keep) {
@@ -662,6 +714,7 @@
       src.loading = false;
       PE.recomputeSourceEvents(src);
     }));
+    PE.applyAgendaMatches();
     PE.save();
     PE.rerender();
     const bad = targets.filter((s) => s.error).length;

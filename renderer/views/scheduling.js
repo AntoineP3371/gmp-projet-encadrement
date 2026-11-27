@@ -850,6 +850,7 @@
     root.querySelector('#o-ad').addEventListener('change', (e) => { o.allDayBusy = e.target.checked; PE.save(); PE.rerender(); });
 
     root.querySelector('#o-run').addEventListener('click', () => {
+      PE.applyAgendaMatches();
       const r = S.run(sessions, T, schedOptions({ locked: sch.locked }));
       sch.lastResult = r;
       PE.save();
@@ -869,6 +870,7 @@
       sch.noSup = {};
       sch.toMove = {};
       sch.validated = {};
+      sch.agendaOptOut = {};
       sch.lastResult = null;
       PE.save();
       PE.rerender();
@@ -992,7 +994,10 @@
       if (val === '__rm__') {
         if (pos !== -1) a[sid].splice(pos, 1);
         unlock(sid, oldT);
+        PE.sched.optOut(sid, oldT);
       } else if (val && val !== oldT) {
+        PE.sched.optOut(sid, oldT);
+        PE.sched.clearOptOut(sid, val);
         if (a[sid].indexOf(val) === -1) {
           if (pos !== -1) a[sid][pos] = val; else a[sid].push(val);
         } else if (pos !== -1) {

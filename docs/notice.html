@@ -282,7 +282,7 @@
   <h2><span class="s-num">4</span> Onglet Périodes communes</h2>
   <p>Comparer plusieurs agendas pour trouver quand tout le monde est libre — ou au contraire tous occupés.</p>
   <ol>
-    <li>Cocher au moins deux agendas.</li>
+    <li>Cocher au moins deux agendas — seuls les agendas <b>actifs</b> (onglet <span class="ui">Agendas</span>) sont proposés.</li>
     <li>Choisir <span class="ui">Créneaux libres communs</span> ou <span class="ui">Créneaux occupés communs</span>.</li>
     <li>Régler la recherche puis <span class="ui">Calculer</span> :
       <ul>
@@ -405,7 +405,12 @@
   </ul>
 
   <h3>Séance déjà dans l'agenda de l'encadrant</h3>
-  <p>Si un encadrant affecté a, dans son propre agenda, un événement qui <b>correspond à la séance</b>,
+  <p>Une séance qui figure dans l'agenda d'un encadrant lui est <b>affectée automatiquement</b> (et verrouillée) :
+  au chargement des agendas, à l'ouverture d'<em>Affectation</em> / <em>Calendrier</em> et à
+  <span class="ui">Affecter automatiquement</span>. Sont ignorées les séances <em>à déplacer</em>,
+  <em>en autonomie</em> ou <em>validées</em>, et les encadrants <b>retirés à la main</b>
+  (ré-ajoutez-les pour annuler ; <em>Tout effacer</em> réinitialise ces retraits).</p>
+  <p>Quand un encadrant affecté a, dans son propre agenda, un événement qui <b>correspond à la séance</b>,
   son <b>nom est surligné en vert foncé</b> (<code>✓ dans son agenda</code>) et un badge
   <em>agenda&nbsp;✓</em> s'ajoute dans <em>Statut</em> ; cet événement n'est alors <b>pas compté comme un
   conflit</b> (la ligne ne passe pas en rouge, pas de « indispo » pour ce seul motif).

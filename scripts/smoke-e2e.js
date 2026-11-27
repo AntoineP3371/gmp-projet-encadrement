@@ -393,6 +393,66 @@ function attach(win, deps) {
       })()`);
       console.log('SMOKE-E2E-AGENDA ' + agenda);
 
+      // séance présente dans l'agenda d'un encadrant -> affectée d'office (et verrouillée) ;
+      // un retrait manuel est respecté ; le ré-ajout manuel rétablit l'affectation.
+      const autoAff = await win.webContents.executeJavaScript(`(async () => {
+        const PE = window.PE; const sch = PE.state.scheduling;
+        sch.toMove = {}; sch.validated = {}; sch.noSup = {}; sch.altSup = {}; sch.locked = {}; sch.agendaOptOut = {};
+        sch.lastResult = null;
+        const sess = PE.sessions()[0];
+        const tea = PE.sourcesOfType('teacher').filter((s) => s.enabled !== false);
+        if (!sess || !tea.length) return JSON.stringify({ found: false });
+        const src = tea[tea.length - 1]; const tid = src.id;
+        const saved = src.events;
+        src.events = [{ start: sess.start, end: sess.end, summary: sess.label }];
+        const has = () => (PE.assignments()[sess.id] || []).indexOf(tid) !== -1;
+        const isLocked = () => ((sch.locked[sess.id]) || []).indexOf(tid) !== -1;
+        PE.setTab('scheduling'); PE.rerender(); await new Promise((r) => setTimeout(r, 250));
+        const sel = () => document.querySelector('#view select.swap[data-sid="' + sess.id + '"][data-old="' + tid + '"]');
+        const autoAssigned = has(); const autoLocked = isLocked();
+        const green = !!(sel() && sel().classList.contains('matched'));
+        // l'affectation automatique garde l'encadrant de l'agenda
+        document.querySelector('#o-run').click(); await new Promise((r) => setTimeout(r, 300));
+        const keptAfterRun = has();
+        // retrait manuel -> n'est pas réaffecté
+        sel().value = '__rm__'; sel().dispatchEvent(new Event('change')); await new Promise((r) => setTimeout(r, 250));
+        const removedStays = !has();
+        // ré-ajout manuel -> revient
+        PE.sched.addTeacher(sess.id, tid); PE.save(); PE.rerender(); await new Promise((r) => setTimeout(r, 200));
+        const readded = has() && isLocked();
+        // séance en autonomie déclarée -> pas d'affectation d'office
+        PE.sched.setAutonome(sess.id, true); PE.rerender(); await new Promise((r) => setTimeout(r, 200));
+        const autonomyNoAuto = !has();
+        PE.sched.setAutonome(sess.id, false);
+        src.events = saved;
+        sch.locked = {}; sch.noSup = {}; sch.agendaOptOut = {}; sch.lastResult = null;
+        PE.save(); PE.rerender(); await new Promise((r) => setTimeout(r, 150));
+        document.querySelector('#o-run').click(); await new Promise((r) => setTimeout(r, 300)); // rÃ©tablit une affectation pour la suite
+        return JSON.stringify({ found: true, autoAssigned: autoAssigned, autoLocked: autoLocked, green: green,
+          keptAfterRun: keptAfterRun, removedStays: removedStays, readded: readded, autonomyNoAuto: autonomyNoAuto,
+          errors: window.__errors.length });
+      })()`);
+      console.log('SMOKE-E2E-AUTOAFF ' + autoAff);
+
+      // Périodes communes : seuls les agendas actifs sont proposés
+      const commonActive = await win.webContents.executeJavaScript(`(async () => {
+        const PE = window.PE;
+        const first = PE.sortedSources()[0];
+        if (!first) return JSON.stringify({ found: false });
+        const was = first.enabled;
+        PE.state.common.selected = [first.id];
+        first.enabled = false;
+        PE.setTab('common'); PE.rerender(); await new Promise((r) => setTimeout(r, 200));
+        const ids = Array.from(document.querySelectorAll('#view .cm-src')).map((c) => c.value);
+        const hidden = ids.indexOf(first.id) === -1;
+        const pruned = PE.state.common.selected.indexOf(first.id) === -1;
+        first.enabled = was;
+        PE.rerender(); await new Promise((r) => setTimeout(r, 150));
+        const ids2 = Array.from(document.querySelectorAll('#view .cm-src')).map((c) => c.value);
+        return JSON.stringify({ found: true, hidden: hidden, pruned: pruned, backWhenEnabled: ids2.indexOf(first.id) !== -1 });
+      })()`);
+      console.log('SMOKE-E2E-COMMONACTIVE ' + commonActive);
+
       // onglet Calendrier (concept C) : grille + édition en ligne synchronisée avec Affectation
       const calendar = await win.webContents.executeJavaScript(`(async () => {
         const PE = window.PE; const sch = PE.state.scheduling;
