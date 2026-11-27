@@ -344,8 +344,11 @@ automatiquement*.
 **Séance déjà dans l'agenda d'un encadrant** : elle lui est **affectée
 automatiquement** (et verrouillée) dès que son agenda la contient — au chargement des
 agendas, à l'ouverture d'*Affectation* / *Calendrier* et à *Affecter automatiquement*.
-Sont ignorées les séances *à déplacer*, *en autonomie* ou *validées*, ainsi que les
-encadrants **retirés à la main** (ré-ajoutez-les pour annuler ; *Tout effacer* réinitialise
+L'agenda de l'encadrant fait foi : une séance déclarée *en autonomie* (validée ou non) qui figure
+dans son agenda **redevient encadrée** (l'encadrant est sélectionné, y compris dans le menu *+ ajouter…*
+où il est annoté « dans son agenda »). Sont ignorées les séances *à déplacer* et les
+encadrants **retirés à la main** — ou les séances que vous **déclarez volontairement
+en autonomie** (ré-ajoutez l'encadrant pour annuler ; *Tout effacer* réinitialise
 ces retraits). Quand un encadrant affecté a, dans son propre agenda, un événement qui **correspond à la séance**,
 son **nom est surligné en vert foncé** (`✓ dans son agenda`) et un badge
 *agenda ✓* apparaît dans *Statut*. Cet événement d'agenda n'est alors **pas
@@ -431,6 +434,14 @@ et, en fin de ligne, les **indisponibles avec la raison en survol** (`occupé : 
   retirer, et un menu *+ encadrant…* pour en ajouter ;
 - bouton **valider** = *encadrement validé* (fige les encadrants) ;
 - bouton **en autonomie** = séance laissée sans encadrant.
+
+**Export de l'affichage en tableau** : *Exporter CSV* et *Exporter PDF* (en-tête de l'onglet)
+produisent un tableau avec **une ligne par demi-journée** (lun. matin … ven. après-midi) et
+**une colonne par semaine** (S36, S37…), d'après les filtres courants (projets, encadrants,
+semaines affichées). Chaque case contient **la date** (`lun. 14 sept.`) puis, par séance,
+**le ou les encadrants** (`Dupont + Martin`) ou **autonomie** (aussi `non affecté` / `à déplacer` ;
+le nom du projet est ajouté s'il y en a plusieurs). Le PDF est en A4 paysage, 7 semaines par page,
+avec la pastille de couleur de chaque encadrant et ✓ pour les séances validées.
 
 Le Calendrier est **strictement cohérent avec l'Affectation** : un encadrant
 dont l'agenda contient déjà la séance porte le même badge *agenda ✓* et la même

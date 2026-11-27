@@ -424,12 +424,17 @@ function attach(win, deps) {
         PE.sched.setAutonome(sess.id, true); PE.rerender(); await new Promise((r) => setTimeout(r, 200));
         const autonomyNoAuto = !has();
         PE.sched.setAutonome(sess.id, false);
+        // autonomie héritée (sans retrait explicite) alors que l'agenda contient la séance -> l'agenda fait foi
+        sch.agendaOptOut = {}; sch.noSup[sess.id] = true; sch.validated[sess.id] = true;
+        PE.rerender(); await new Promise((r) => setTimeout(r, 200));
+        const agendaOverridesAutonomy = has() && !sch.noSup[sess.id] && !sch.validated[sess.id];
         src.events = saved;
-        sch.locked = {}; sch.noSup = {}; sch.agendaOptOut = {}; sch.lastResult = null;
+        sch.locked = {}; sch.noSup = {}; sch.validated = {}; sch.agendaOptOut = {}; sch.lastResult = null;
         PE.save(); PE.rerender(); await new Promise((r) => setTimeout(r, 150));
-        document.querySelector('#o-run').click(); await new Promise((r) => setTimeout(r, 300)); // rÃ©tablit une affectation pour la suite
+        document.querySelector('#o-run').click(); await new Promise((r) => setTimeout(r, 300)); // rétablit une affectation pour la suite
         return JSON.stringify({ found: true, autoAssigned: autoAssigned, autoLocked: autoLocked, green: green,
           keptAfterRun: keptAfterRun, removedStays: removedStays, readded: readded, autonomyNoAuto: autonomyNoAuto,
+          agendaOverridesAutonomy: agendaOverridesAutonomy,
           errors: window.__errors.length });
       })()`);
       console.log('SMOKE-E2E-AUTOAFF ' + autoAff);
@@ -709,6 +714,35 @@ function attach(win, deps) {
         });
       })()`);
       console.log('SMOKE-E2E-CALAUTO ' + calAuto);
+
+      // export de l'affichage Calendrier : tableau demi-journées x semaines (CSV + PDF)
+      const calExport = await win.webContents.executeJavaScript(`(async () => {
+        const PE = window.PE; const sch = PE.state.scheduling;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        PE.state.calendar = { hiddenWeeks: [], visibleTeachers: null, filterV: 2 }; sch.visibleProjects = null;
+        PE.setTab('calendar'); PE.rerender(); await wait(250);
+        const nWeeks = document.querySelectorAll('.cxw').length;
+        const hasBtns = !!document.querySelector('#cx-csv') && !!document.querySelector('#cx-pdf');
+        const csv = PE.calendarExport.csv();
+        const html = PE.calendarExport.html();
+        const lines = csv.replace(/^\\uFEFF/, '').split('\\r\\n');
+        const header = lines[0].split(';');
+        const T = PE.teacherModels();
+        const asg = PE.assignments();
+        const sid = Object.keys(asg).find((k) => (asg[k] || []).length);
+        const tname = sid && T.find((t) => t.id === asg[sid][0]).name;
+        return JSON.stringify({
+          hasBtns: hasBtns, nWeeks: nWeeks,
+          csvHeader: header[0] === 'Demi-journée' && header.length === nWeeks + 1,
+          csvRows: /lun\\. matin;/.test(csv) && /ven\\. après-midi;/.test(csv) && /(lun|mar|mer|jeu|ven)\\. \\d+ /.test(csv),
+          csvHasEnc: !!tname && csv.indexOf(tname) !== -1,
+          csvAuto: /autonomie/.test(csv),
+          pdfTable: /<table>/.test(html) && /lun\\. matin/.test(html) && /class="d"/.test(html) && html.indexOf(tname) !== -1,
+          pdfPages: (html.match(/<table>/g) || []).length === Math.ceil(nWeeks / 7),
+          errors: window.__errors.length
+        });
+      })()`);
+      console.log('SMOKE-E2E-CALEXPORT ' + calExport);
 
       await win.webContents.executeJavaScript('window.PE.setTab("common")');
       await new Promise((r) => setTimeout(r, 200));

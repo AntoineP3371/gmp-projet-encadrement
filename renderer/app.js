@@ -488,6 +488,7 @@
       const sch = PE.state.scheduling;
       sch.noSup = sch.noSup || {};
       if (on) {
+        PE.sched.optOutAgenda(sid);
         sch.noSup[sid] = true;
         if (sch.locked[sid]) delete sch.locked[sid];
         if (sch.validated) delete sch.validated[sid];
@@ -540,6 +541,7 @@
       sch.validated = sch.validated || {};
       if (sch.validated[sid]) { delete sch.validated[sid]; return false; }
       if (autonomous) {
+        PE.sched.optOutAgenda(sid);
         sch.noSup = sch.noSup || {};
         sch.noSup[sid] = true;
         if (sch.locked[sid]) delete sch.locked[sid];
@@ -573,24 +575,31 @@
     if (!T.length) return false;
     const a = PE.assignments();
     const toMove = sch.toMove || {};
-    const noSup = sch.noSup || {};
-    const validated = sch.validated || {};
     const opt = sch.agendaOptOut || {};
     let changed = false;
     PE.sessions().forEach((s) => {
-      if (toMove[s.id] || noSup[s.id] || validated[s.id]) return;
+      if (toMove[s.id]) return;
       T.forEach((t) => {
         if ((opt[s.id] || []).indexOf(t.id) !== -1) return;
         if (!PE.teacherHasSessionInAgenda(t, s)) return;
         const cur = a[s.id] || [];
         const locked = ((sch.locked || {})[s.id] || []).indexOf(t.id) !== -1;
-        if (cur.indexOf(t.id) !== -1 && locked) return;
-        if (cur.indexOf(t.id) === -1) { a[s.id] = cur.concat([t.id]); }
-        PE.sched.lock(s.id, t.id);
+        if (cur.indexOf(t.id) !== -1 && locked && !(sch.noSup || {})[s.id]) return;
+        // l'agenda de l'encadrant fait foi : la séance n'est plus « en autonomie »
+        // (une autonomie validée tombe avec ; un encadrement validé est conservé).
+        PE.sched.addTeacher(s.id, t.id);
         changed = true;
       });
     });
     return changed;
+  };
+
+  /* Choix volontaire « en autonomie » : aucun encadrant dont l'agenda contient la
+     séance ne doit être réaffecté d'office. */
+  PE.sched.optOutAgenda = function (sid) {
+    const s = PE.sessions().find((x) => x.id === sid);
+    if (!s) return;
+    PE.teacherModels().forEach((t) => { if (PE.teacherHasSessionInAgenda(t, s)) PE.sched.optOut(sid, t.id); });
   };
 
   /* Team = { teacherId: { on: bool, w: number } } for a project.

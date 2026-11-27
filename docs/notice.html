@@ -407,9 +407,11 @@
   <h3>Séance déjà dans l'agenda de l'encadrant</h3>
   <p>Une séance qui figure dans l'agenda d'un encadrant lui est <b>affectée automatiquement</b> (et verrouillée) :
   au chargement des agendas, à l'ouverture d'<em>Affectation</em> / <em>Calendrier</em> et à
-  <span class="ui">Affecter automatiquement</span>. Sont ignorées les séances <em>à déplacer</em>,
-  <em>en autonomie</em> ou <em>validées</em>, et les encadrants <b>retirés à la main</b>
-  (ré-ajoutez-les pour annuler ; <em>Tout effacer</em> réinitialise ces retraits).</p>
+  <span class="ui">Affecter automatiquement</span>. L'agenda de l'encadrant fait foi : une séance
+  <em>en autonomie</em> (validée ou non) qui figure dans son agenda <b>redevient encadrée</b>, l'encadrant est
+  sélectionné. Sont ignorées les séances <em>à déplacer</em>, les encadrants <b>retirés à la main</b> et les séances
+  que vous <b>déclarez volontairement en autonomie</b> (ré-ajoutez l'encadrant pour annuler ;
+  <em>Tout effacer</em> réinitialise ces retraits).</p>
   <p>Quand un encadrant affecté a, dans son propre agenda, un événement qui <b>correspond à la séance</b>,
   son <b>nom est surligné en vert foncé</b> (<code>✓ dans son agenda</code>) et un badge
   <em>agenda&nbsp;✓</em> s'ajoute dans <em>Statut</em> ; cet événement n'est alors <b>pas compté comme un
@@ -496,6 +498,15 @@
     <b>grise</b>. Le <b>statut</b> (validé, manque, partiel, plusieurs encadrants dispos) se lit sur le
     <b>bord gauche</b> et dans l'étiquette du bloc.</li>
   </ul>
+
+  <h3>Exporter l'affichage en tableau</h3>
+  <p>Les boutons <span class="ui">Exporter CSV</span> et <span class="ui">Exporter PDF</span> (en-tête de l'onglet)
+  produisent un tableau : <b>une ligne par demi-journée</b>, <b>une colonne par semaine</b>, d'après les filtres
+  courants (projets, encadrants, semaines affichées). Chaque case contient <b>la date</b>
+  (<code>lun. 14 sept.</code>) puis, pour chaque séance, <b>le ou les encadrants</b>
+  (<code>Dupont + Martin</code>) ou <b>autonomie</b> (ainsi que <em>non affecté</em> / <em>à déplacer</em> ;
+  le nom du projet s'ajoute quand plusieurs projets sont affichés). Le PDF est en A4 paysage,
+  7 semaines par page, avec la pastille de couleur de chaque encadrant.</p>
 
   <h3>Contenu d'un bloc</h3>
   <p>La séance (pastille projet + intitulé), la <b>salle</b> et l'<b>horaire</b> ; les

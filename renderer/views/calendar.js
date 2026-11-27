@@ -286,6 +286,9 @@
       <div class="view-head">
         <h1>Calendrier</h1>
         <span class="sub">Une ligne par demi-journée (lun.–ven.) &middot; une colonne par semaine &middot; filtrable par projet et par encadrant &middot; d'après l'affectation courante</span>
+        <span class="spacer" style="flex:1"></span>
+        <button id="cx-csv" title="exporter l'affichage courant (filtres projets / encadrants / semaines) : une ligne par demi-journée, une colonne par semaine">Exporter CSV</button>
+        <button id="cx-pdf" title="exporter l'affichage courant en tableau PDF (A4 paysage)">Exporter PDF</button>
       </div>
       <div class="panel">
         <div class="row wrap-tight" style="margin-bottom:6px">
@@ -324,6 +327,96 @@
       </div>`;
 
     wire(root);
+
+    /* ---- export de l'affichage sous forme de tableau ----
+       lignes = demi-journées, colonnes = semaines affichées, case = date + encadrant(s)
+       ou « autonomie » (séances filtrées comme à l'écran). */
+    const dayShort = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.'];
+    const multiProj = new Set(sessions.map((s) => s.projectId)).size > 1;
+    function exportModel() {
+      return SLOTLBL.map((lb, si) => ({
+        label: lb,
+        cells: visWeeks.map((w) => {
+          const d = new Date(w.monday); d.setDate(d.getDate() + Math.floor(si / 2));
+          const items = ((cell[w.key] || {})[si] || []).map((s) => {
+            const arr = assignments[s.id] || [];
+            const alt = String((sch.altSup || {})[s.id] || '').trim();
+            const who = arr.map((tid) => ({ name: byT[tid] ? byT[tid].name : tid, color: byT[tid] ? byT[tid].color : '#999' }));
+            if (alt) who.push({ name: alt, color: '#94a3b8' });
+            let kind = 'enc';
+            if ((sch.toMove || {})[s.id]) kind = 'move';
+            else if ((ev.noSup || []).indexOf(s.id) !== -1) kind = 'auto';
+            else if (!who.length) kind = 'none';
+            return { project: multiProj ? s.project : '', who: who, kind: kind, validated: !!(sch.validated || {})[s.id] };
+          });
+          return { date: d, items: items };
+        })
+      }));
+    }
+    const dateTxt = (d) => dayShort[d.getDay() - 1] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    const itemTxt = (it) => {
+      const what = it.kind === 'auto' ? 'autonomie' : it.kind === 'move' ? 'à déplacer'
+        : it.kind === 'none' ? 'non affecté' : it.who.map((x) => x.name).join(' + ');
+      return (it.project ? it.project + ' : ' : '') + what;
+    };
+    function csvText() {
+      const rows = exportModel().map((r) => [r.label].concat(r.cells.map((c) =>
+        [dateTxt(c.date)].concat(c.items.map(itemTxt)).join('\n'))));
+      return PE.exp.toCSV(['Demi-journée'].concat(visWeeks.map((w) => 'S' + w.n + ' (' + w.label + ')')), rows);
+    }
+    // exposé pour les tests e2e (window.api est figé par contextBridge)
+    PE.calendarExport = { csv: csvText, html: () => exportHtml(exportModel()) };
+    const csvBtn = root.querySelector('#cx-csv');
+    if (csvBtn) csvBtn.addEventListener('click', async () => {
+      if (!visWeeks.length) { PE.toast('Aucune semaine à exporter', 'err'); return; }
+      const r = await window.api.saveText({ defaultName: 'calendrier-encadrement.csv', content: csvText() });
+      if (r && r.ok) PE.toast('CSV enregistré', 'ok');
+    });
+    const pdfBtn = root.querySelector('#cx-pdf');
+    if (pdfBtn) pdfBtn.addEventListener('click', async () => {
+      if (!visWeeks.length) { PE.toast('Aucune semaine à exporter', 'err'); return; }
+      const r = await window.api.savePdf({ html: exportHtml(exportModel()), defaultName: 'calendrier-encadrement.pdf' });
+      if (r && r.ok) PE.toast('PDF enregistré', 'ok');
+      else if (r && r.error) PE.toast(r.error, 'err');
+    });
+    // tableau HTML (PDF) : au plus PER_PAGE semaines par tableau pour rester lisible en A4 paysage
+    function exportHtml(rows) {
+      const PER_PAGE = 7;
+      const esc = U.esc;
+      const projNames = projects.filter((p) => visIds[p.id]).map((p) => p.name).join(', ');
+      const filt = vt ? 'encadrants : ' + T.filter((t) => visTea[t.id]).map((t) => t.name)
+        .concat(visTea[AUTO_ID] ? ['en autonomie'] : [], visTea[NONE_ID] ? ['non affecté'] : []).join(', ') : 'tous les encadrants';
+      const itemHtml = (it) => {
+        const dots = it.who.map((x) => '<span class="dot" style="background:' + x.color + '"></span>').join('');
+        const what = it.kind === 'auto' ? '<i>autonomie</i>' : it.kind === 'move' ? '<i>à déplacer</i>'
+          : it.kind === 'none' ? '<i>non affecté</i>' : it.who.map((x) => esc(x.name)).join(' + ');
+        return '<div class="it ' + it.kind + '">' + dots + (it.project ? '<span class="pj">' + esc(it.project) + ' :</span> ' : '') + what
+          + (it.validated ? ' <b class="v">✓</b>' : '') + '</div>';
+      };
+      const tables = [];
+      for (let i = 0; i < visWeeks.length; i += PER_PAGE) {
+        const ws = visWeeks.slice(i, i + PER_PAGE);
+        tables.push('<table><thead><tr><th class="lab"></th>' + ws.map((w) => '<th>S' + w.n + '<br><span>' + esc(w.label) + '</span></th>').join('')
+          + '</tr></thead><tbody>' + rows.map((r, ri) => '<tr class="' + (ri % 2 ? 'pm' : 'am') + '"><th class="lab">' + esc(r.label) + '</th>'
+            + r.cells.slice(i, i + PER_PAGE).map((c) => '<td><div class="d">' + esc(dateTxt(c.date)) + '</div>' + c.items.map(itemHtml).join('') + '</td>').join('')
+            + '</tr>').join('') + '</tbody></table>');
+      }
+      return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Calendrier d\'encadrement</title><style>'
+        + '@page{size:A4 landscape;margin:10mm 10mm 14mm}'
+        + 'body{font-family:"Segoe UI",Arial,sans-serif;color:#111827;font-size:9px;margin:0}'
+        + 'h1{font-size:15px;margin:0 0 2px}p.sub{margin:0 0 8px;color:#6b7280;font-size:9px}'
+        + 'table{width:100%;border-collapse:collapse;table-layout:fixed;page-break-after:always;margin-bottom:6px}table:last-of-type{page-break-after:auto}'
+        + 'th,td{border:1px solid #cbd5e1;padding:3px 4px;vertical-align:top;text-align:left}'
+        + 'thead th{background:#e8f0fe;font-size:10px;text-align:center}thead th span{font-weight:400;color:#475569;font-size:8px}'
+        + 'th.lab{width:62px;background:#f1f5f9;font-size:9px;white-space:nowrap}'
+        + 'tr.pm td{background:#fafbfc}td{height:46px}'
+        + '.d{font-size:8px;color:#64748b;margin-bottom:2px;font-weight:600}'
+        + '.it{margin:1px 0;line-height:1.25}.it .pj{color:#6b7280}.it.auto,.it.none,.it.move{color:#64748b}.it.none{color:#b91c1c}'
+        + '.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:2px;vertical-align:middle}.v{color:#15803d}'
+        + '</style></head><body><h1>Calendrier d\'encadrement</h1><p class="sub">Projets : ' + esc(projNames || '—') + ' &middot; ' + esc(filt)
+        + ' &middot; ' + visWeeks.length + ' semaine(s) &middot; édité le ' + new Date().toLocaleDateString('fr-FR') + '</p>'
+        + tables.join('') + '</body></html>';
+    }
   }
 
   function wire(root) {
