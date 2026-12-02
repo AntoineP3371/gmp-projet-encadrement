@@ -744,6 +744,39 @@ function attach(win, deps) {
       })()`);
       console.log('SMOKE-E2E-CALEXPORT ' + calExport);
 
+      // Calendrier : en-tête fixe, barre horizontale permanente au-dessus des colonnes,
+      // défilement vertical limité à la grille
+      const calScroll = await win.webContents.executeJavaScript(`(async () => {
+        const PE = window.PE; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        PE.setTab('calendar'); PE.rerender(); await wait(300);
+        const view = document.getElementById('view');
+        const grid = document.getElementById('cx-grid'); const bar = document.getElementById('cx-hbar');
+        if (!grid || !bar) return JSON.stringify({ found: false });
+        const gr = grid.getBoundingClientRect(); const br = bar.getBoundingClientRect();
+        const head = document.querySelector('#view .view-head').getBoundingClientRect();
+        const barAbove = br.bottom <= gr.top + 3 && br.height > 8;
+        const gridNoX = getComputedStyle(grid).overflowX === 'hidden' && getComputedStyle(grid).overflowY === 'auto';
+        bar.scrollLeft = 180; await wait(150);
+        const barDrivesGrid = grid.scrollLeft > 100 && Math.abs(grid.scrollLeft - bar.scrollLeft) < 2;
+        grid.scrollLeft = 60; await wait(150);
+        const gridDrivesBar = Math.abs(bar.scrollLeft - 60) < 2;
+        grid.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, shiftKey: true, cancelable: true, bubbles: true })); await wait(150);
+        const shiftWheel = grid.scrollLeft > 100;
+        grid.scrollTop = 80; await wait(100);
+        const headStill = document.querySelector('#view .view-head').getBoundingClientRect().top === head.top;
+        const hbarStill = bar.getBoundingClientRect().top === br.top;
+        const viewFixed = view.scrollTop === 0 && view.classList.contains('view-cal');
+        const stickyHdr = document.querySelector('.cxw-h').getBoundingClientRect().top <= gr.top + 3;
+        const gridInside = gr.bottom <= view.getBoundingClientRect().bottom + 1;
+        PE.setTab('scheduling'); PE.rerender(); await wait(150);
+        const classGone = !document.getElementById('view').classList.contains('view-cal');
+        PE.setTab('calendar'); PE.rerender(); await wait(150);
+        return JSON.stringify({ found: true, barAbove: barAbove, gridNoX: gridNoX, barDrivesGrid: barDrivesGrid, gridDrivesBar: gridDrivesBar,
+          shiftWheel: shiftWheel, headStill: headStill, hbarStill: hbarStill, viewFixed: viewFixed, stickyHdr: stickyHdr,
+          gridInside: gridInside, classGone: classGone, errors: window.__errors.length });
+      })()`);
+      console.log('SMOKE-E2E-CALSCROLL ' + calScroll);
+
       await win.webContents.executeJavaScript('window.PE.setTab("common")');
       await new Promise((r) => setTimeout(r, 200));
       const common = await win.webContents.executeJavaScript(`(async () => {

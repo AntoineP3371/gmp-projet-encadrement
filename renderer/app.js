@@ -659,6 +659,7 @@
       ? { top: c.scrollTop, left: c.scrollLeft,
           inner: Array.from(c.querySelectorAll('[data-keep-scroll]')).map((el) => [el.dataset.keepScroll, el.scrollTop, el.scrollLeft]) }
       : null;
+    c.classList.toggle('view-cal', tab === 'calendar'); // Calendrier : en-tête fixe, défilement dans la grille
     c.innerHTML = '';
     document.querySelectorAll('.tab').forEach((b) => {
       b.classList.toggle('active', b.dataset.tab === tab);

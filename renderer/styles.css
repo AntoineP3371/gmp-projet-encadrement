@@ -302,7 +302,15 @@ td.dispo-cell { min-width: 150px; font-size: 12px; line-height: 1.7; }
 .cx-weeks-list label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .cx-weeks-list #cx-wk-all { align-self: flex-start; margin-bottom: 4px; }
 
-.cxc-scroll { overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+/* Calendrier : en-tête (titre, filtres, légende) fixe ; barre horizontale permanente juste au-dessus
+   des colonnes ; seul le défilement vertical se fait dans la grille. */
+#view.view-cal { display: flex; flex-direction: column; overflow: auto; }
+#view.view-cal > * { flex: none; }
+#view.view-cal > .cx-body { flex: 1 1 0; min-height: 280px; }
+.cx-body { display: flex; flex-direction: column; min-height: 0; }
+.cx-hbar { overflow-x: scroll; overflow-y: hidden; flex: none; margin-bottom: 2px; }
+.cx-hbar > div { height: 1px; }
+.cxc-scroll { overflow-x: hidden; overflow-y: auto; flex: 1 1 0; min-height: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
 .cxc { display: flex; align-items: flex-start; width: max-content; min-width: 100%; }
 .cxw { flex: none; width: 232px; border-right: 1px solid var(--border); }
 .cxw:last-child { border-right: 0; }

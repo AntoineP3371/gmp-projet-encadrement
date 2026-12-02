@@ -435,6 +435,11 @@ et, en fin de ligne, les **indisponibles avec la raison en survol** (`occupé : 
 - bouton **valider** = *encadrement validé* (fige les encadrants) ;
 - bouton **en autonomie** = séance laissée sans encadrant.
 
+**Défilement** : l'en-tête (titre, filtres, légende) reste toujours visible ; une **barre de
+défilement horizontale permanente** est placée juste au-dessus des colonnes de semaines
+(Maj + molette ou molette horizontale fonctionnent aussi) ; seule la grille défile
+verticalement, et l'en-tête de chaque semaine y reste collé en haut.
+
 **Export de l'affichage en tableau** : *Exporter CSV* et *Exporter PDF* (en-tête de l'onglet)
 produisent un tableau avec **une ligne par demi-journée** (lun. matin … ven. après-midi) et
 **une colonne par semaine** (S36, S37…), d'après les filtres courants (projets, encadrants,

@@ -269,7 +269,10 @@
     }
 
     function gridHTML() {
-      return '<div class="cxc-scroll" data-keep-scroll="cal-grid"><div class="cxc">' + visWeeks.map((w) => {
+      // barre de défilement horizontale PERMANENTE au-dessus des colonnes (cx-hbar, synchronisée
+      // avec la grille) ; seul le défilement vertical se fait dans la grille.
+      return '<div class="cx-body"><div class="cx-hbar" id="cx-hbar" title="défilement horizontal (semaines)"><div></div></div>'
+        + '<div class="cxc-scroll" id="cx-grid" data-keep-scroll="cal-grid"><div class="cxc">' + visWeeks.map((w) => {
         const col = cell[w.key] || {};
         return `<div class="cxw">
           <div class="cxw-h"><span><b>S${w.n}</b> ${w.label}</span>
@@ -279,7 +282,7 @@
             <div class="cxh-cells">${(col[si] || []).map(blockHTML).join('')}</div>
           </div>`).join('')}
         </div>`;
-      }).join('') + '</div></div>';
+      }).join('') + '</div></div></div>';
     }
 
     root.innerHTML = `
@@ -321,12 +324,13 @@
         </p>
         ${!projects.length ? '<p class="muted">Ajoutez un agenda « projet ».</p>'
         : !sessions.length ? '<p class="muted">Aucune séance pour les projets / encadrants cochés.</p>'
-          : !visWeeks.length ? '<p class="muted">Toutes les semaines sont masquées.</p>'
-            : gridHTML()}
-        ${offGrid ? `<p class="muted" style="margin-top:8px">${offGrid} séance(s) hors lun.–ven. non affichée(s) ici.</p>` : ''}
-      </div>`;
+          : !visWeeks.length ? '<p class="muted">Toutes les semaines sont masquées.</p>' : ''}
+        ${offGrid ? `<p class="muted" style="margin:0">${offGrid} séance(s) hors lun.–ven. non affichée(s) ici.</p>` : ''}
+      </div>
+      ${projects.length && sessions.length && visWeeks.length ? gridHTML() : ''}`;
 
     wire(root);
+    wireScroll(root);
 
     /* ---- export de l'affichage sous forme de tableau ----
        lignes = demi-journées, colonnes = semaines affichées, case = date + encadrant(s)
@@ -417,6 +421,32 @@
         + ' &middot; ' + visWeeks.length + ' semaine(s) &middot; édité le ' + new Date().toLocaleDateString('fr-FR') + '</p>'
         + tables.join('') + '</body></html>';
     }
+  }
+
+  /* Barre horizontale du haut <-> défilement horizontal de la grille. La grille est en
+     overflow-x:hidden (pas de barre en bas) : la molette horizontale / Maj+molette sont
+     relayées vers la barre. */
+  function wireScroll(root) {
+    const grid = root.querySelector('#cx-grid');
+    const bar = root.querySelector('#cx-hbar');
+    if (!grid || !bar) return;
+    const spacer = bar.firstElementChild;
+    const fit = () => {
+      // largeur utile = contenu de la grille (+ l'écart dû à la barre verticale de la grille)
+      spacer.style.width = (grid.scrollWidth + Math.max(0, bar.clientWidth - grid.clientWidth)) + 'px';
+      if (bar.scrollLeft !== grid.scrollLeft) bar.scrollLeft = grid.scrollLeft;
+    };
+    bar.addEventListener('scroll', () => { if (grid.scrollLeft !== bar.scrollLeft) grid.scrollLeft = bar.scrollLeft; });
+    grid.addEventListener('scroll', () => { if (bar.scrollLeft !== grid.scrollLeft) bar.scrollLeft = grid.scrollLeft; });
+    grid.addEventListener('wheel', (e) => {
+      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        bar.scrollLeft += (e.deltaX || e.deltaY);
+        e.preventDefault();
+      }
+    }, { passive: false });
+    fit();
+    requestAnimationFrame(fit); // après la restauration du défilement par PE.rerender
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(grid);
   }
 
   function wire(root) {
