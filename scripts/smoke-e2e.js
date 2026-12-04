@@ -806,6 +806,47 @@ function attach(win, deps) {
       })()`);
       console.log('SMOKE-E2E-COVERED ' + covered);
 
+      // Planning : colonne « Heures projet » (événements dont l'intitulé contient « projet »)
+      const projetHours = await win.webContents.executeJavaScript(`(async () => {
+        const PE = window.PE; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const srcT = PE.sourcesOfType('teacher').filter((x) => x.enabled !== false)[0];
+        const srcP = PE.sourcesOfType('project').filter((x) => x.enabled !== false)[0];
+        const saveT = srcT.events, saveP = srcP.events;
+        const d = PE.state.range.from;
+        const mk = (h0, h1, label, allDay) => ({ start: d + 'T' + h0 + ':00', end: d + 'T' + h1 + ':00', summary: label, allDay: !!allDay });
+        // enseignant : 2 h « Projet » + 1,5 h « PROJETS » (casse) + 3 h « Cours » + journée entière « Projet »
+        srcT.events = [mk('08:00', '10:00', 'SAE - Projet_4h'), mk('10:00', '11:30', 'Suivi PROJETS'), mk('14:00', '17:00', 'Cours'), mk('00:00', '00:00', 'Projet', true)];
+        srcP.events = [mk('08:00', '12:00', 'Projet tuteuré')];
+        PE.setTab('planning'); PE.rerender(); await wait(300);
+        const cell = (src) => { const c = document.querySelector('#view .pl-pj[data-src="' + src.id + '"]'); return c ? c.textContent.replace(/\\s+/g, ' ') : ''; };
+        const t = cell(srcT), p = cell(srcP);
+        const res = { t: t, p: p, okT: /3,5 h/.test(t) && /\\(2\\)/.test(t), okP: /4 h/.test(p) && /\\(1\\)/.test(p), errors: window.__errors.length };
+        srcT.events = saveT; srcP.events = saveP; PE.save(); PE.rerender(); await wait(150);
+        return JSON.stringify(res);
+      })()`);
+      console.log('SMOKE-E2E-PROJETHOURS ' + projetHours);
+
+      // Affectation : bilan par projet = séances « marquées projet » uniquement
+      const bilanProjet = await win.webContents.executeJavaScript(`(async () => {
+        const PE = window.PE; const sch = PE.state.scheduling; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        sch.toMove = {}; sch.noSup = {}; sch.validated = {}; sch.locked = {}; sch.agendaOptOut = {}; sch.lastResult = null;
+        const srcP = PE.sourcesOfType('project').filter((x) => x.enabled !== false)[0];
+        const saveP = srcP.events;
+        const d = PE.state.range.from;
+        const mk = (h0, h1, label) => ({ start: d + 'T' + h0 + ':00', end: d + 'T' + h1 + ':00', summary: label, uid: label });
+        srcP.events = [mk('08:00', '12:00', 'Projet A'), mk('14:00', '16:00', 'PROJETS B'), mk('16:00', '18:00', 'Cours magistral')];
+        PE.setTab('scheduling'); PE.rerender(); await wait(300);
+        document.querySelector('#o-run').click(); await wait(400);
+        const h = Array.from(document.querySelectorAll('h2')).find((x) => x.textContent.indexOf('Bilan par projet') !== -1);
+        const heads = Array.from(h.parentElement.querySelectorAll('table.grid thead th')).map((x) => x.textContent.trim());
+        const row = Array.from(h.parentElement.querySelectorAll('table.grid tbody tr')).find((tr) => tr.textContent.indexOf(srcP.name) !== -1);
+        const cells = Array.from(row.children).map((td) => td.textContent.replace(/\\s+/g, ' ').trim());
+        const res = { heads: heads.length, cells: cells.slice(1), errors: window.__errors.length };
+        srcP.events = saveP; sch.lastResult = null; PE.save(); PE.rerender(); await wait(150);
+        return JSON.stringify(res);
+      })()`);
+      console.log('SMOKE-E2E-BILANPROJET ' + bilanProjet);
+
       // Calendrier : en-tête fixe, barre horizontale permanente au-dessus des colonnes,
       // défilement vertical limité à la grille
       const calScroll = await win.webContents.executeJavaScript(`(async () => {

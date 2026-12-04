@@ -170,34 +170,31 @@
     // mais ne comptent ni comme couvertes, ni dans les heures affectees, ni
     // dans les totaux par encadrant.
     const round1 = (x) => Math.round(x * 10) / 10;
+    // Bilan par projet : uniquement les séances « marquées projet » (intitulé contenant le
+    // mot « projet »). « Séances » / « Heures » comptent toutes ces séances (y compris celles
+    // à déplacer) ; les autres colonnes ignorent les séances à déplacer.
+    const hasEnc = (s) => (assignments[s.id] || []).length > 0 || hasAlt(s);
+    const sumH = (arr) => round1(arr.reduce((a, s) => a + s.hours, 0));
     const bilan = projects.map((p) => {
-      const all = sessions.filter((s) => s.projectId === p.id);
+      const all = sessions.filter((s) => s.projectId === p.id && PE.isProjetText(s.label));
       const ps = all.filter((s) => !toMoveSet[s.id]);
-      let hours = 0;
-      ps.forEach((s) => { hours += (assignments[s.id] || []).length * s.hours; });
-      const sup = ev.supervisionOf[p.id] || (p.supervision === 'partial' ? 'partial' : 'full');
+      const enc = ps.filter((s) => !noSupSet[s.id] && hasEnc(s));
       return {
         p: p,
-        supervision: sup,
+        supervision: ev.supervisionOf[p.id] || (p.supervision === 'partial' ? 'partial' : 'full'),
         total: all.length,
+        hoursAll: sumH(all),
         toMove: all.filter((s) => toMoveSet[s.id]).length,
-        valide: ps.filter((s) => validSet[s.id]).length,
-        covered: ps.filter(isCovered).length,
-        manque: ps.filter((s) => unfilledSet[s.id]).length,
-        sansEnc: ps.filter((s) => noSupSet[s.id]).length,
-        sansEncValid: ps.filter((s) => noSupSet[s.id] && validSet[s.id]).length,
-        unsupH: round1(ev.unsupHours[p.id] || 0),
-        unsupTarget: round1(ev.unsupTarget[p.id] || 0),
-        partial: ps.filter((s) => (ev.partial[s.id] || []).length).length,
-        arbitrer: ps.filter((s) => (ev.availFull[s.id] || 0) >= 2).length,
-        hours: round1(hours)
+        nEnc: enc.length,
+        hEnc: sumH(enc),
+        hAuto: sumH(ps.filter((s) => noSupSet[s.id])),
+        hNotValid: sumH(ps.filter((s) => !validSet[s.id]))
       };
     });
     const bTot = bilan.reduce((a, b) => ({
-      total: a.total + b.total, toMove: a.toMove + b.toMove, valide: a.valide + b.valide, covered: a.covered + b.covered, manque: a.manque + b.manque,
-      sansEnc: a.sansEnc + b.sansEnc, sansEncValid: a.sansEncValid + b.sansEncValid, unsupH: round1(a.unsupH + b.unsupH), unsupTarget: round1(a.unsupTarget + b.unsupTarget),
-      partial: a.partial + b.partial, arbitrer: a.arbitrer + b.arbitrer, hours: round1(a.hours + b.hours)
-    }), { total: 0, toMove: 0, valide: 0, covered: 0, manque: 0, sansEnc: 0, sansEncValid: 0, unsupH: 0, unsupTarget: 0, partial: 0, arbitrer: 0, hours: 0 });
+      total: a.total + b.total, hoursAll: round1(a.hoursAll + b.hoursAll), nEnc: a.nEnc + b.nEnc, hEnc: round1(a.hEnc + b.hEnc),
+      hAuto: round1(a.hAuto + b.hAuto), hNotValid: round1(a.hNotValid + b.hNotValid)
+    }), { total: 0, hoursAll: 0, nEnc: 0, hEnc: 0, hAuto: 0, hNotValid: 0 });
 
     root.innerHTML = `
       <div class="view-head">
@@ -225,42 +222,38 @@
         <div style="overflow:auto">
         <table class="grid">
           <thead><tr>
-            <th>Projet</th><th style="text-align:right">Seances</th><th style="text-align:right">Couvertes</th>
-            <th style="text-align:right">Manque</th><th style="text-align:right">En autonomie</th>
-            <th style="text-align:right">Partielles</th><th style="text-align:right">A arbitrer</th>
-            <th style="text-align:right">Heures affectees</th>
+            <th>Projet</th><th style="text-align:right">Séances</th><th style="text-align:right">Heures</th>
+            <th style="text-align:right" title="séances avec au moins un encadrant">Séances encadrées</th>
+            <th style="text-align:right" title="durée des séances avec au moins un encadrant (chaque séance compte une fois)">Heures encadrées</th>
+            <th style="text-align:right">Heures en autonomie</th>
+            <th style="text-align:right" title="séances dont l'encadrement n'est pas coché « validé » (y compris les séances en autonomie non validées)">Heures non validées</th>
           </tr></thead>
           <tbody>
           ${bilan.map((b) => `
             <tr>
               <td><span class="dot" style="background:${b.p.color}"></span> ${U.esc(b.p.name)}
                 <span class="badge ${b.supervision === 'partial' ? 'warn' : 'ok'}" style="margin-left:6px">${b.supervision === 'partial' ? 'partiel' : 'total'}</span>
-                ${b.toMove ? `<span class="badge warn" style="margin-left:4px" title="incluses dans « Séances » mais pas dans « Couvertes » / « Heures affectées » ni dans les totaux par encadrant">dont ${b.toMove} à déplacer</span>` : ''}
-                ${b.valide ? `<span class="badge ok" style="margin-left:4px">${b.valide} validée(s)</span>` : ''}</td>
+                ${b.toMove ? `<span class="badge warn" style="margin-left:4px" title="incluses dans « Séances » et « Heures » mais pas dans les autres colonnes">dont ${b.toMove} à déplacer</span>` : ''}</td>
               <td style="text-align:right">${b.total}</td>
-              <td style="text-align:right">${b.covered}</td>
-              <td style="text-align:right"><b style="color:${b.manque ? 'var(--danger)' : 'inherit'}">${b.manque}</b></td>
-              <td style="text-align:right">${b.sansEnc}${b.sansEncValid ? ' <span class="badge ok" title="séances en autonomie validées">' + b.sansEncValid + ' validée(s)</span>' : ''}${(b.supervision === 'partial' || b.unsupTarget > 0)
-                ? ` <span style="color:${b.unsupH > b.unsupTarget + 0.05 ? 'var(--warn)' : 'var(--muted)'}">(${b.unsupH} h / ${b.unsupTarget} h)</span>`
-                : (b.sansEnc ? ` <span class="muted">(${b.unsupH} h)</span>` : '')}</td>
-              <td style="text-align:right"><b style="color:${b.partial ? 'var(--warn)' : 'inherit'}">${b.partial}</b></td>
-              <td style="text-align:right"><b style="color:${b.arbitrer ? 'var(--accent)' : 'inherit'}">${b.arbitrer}</b></td>
-              <td style="text-align:right">${b.hours} h</td>
+              <td style="text-align:right">${b.hoursAll} h</td>
+              <td style="text-align:right">${b.nEnc}</td>
+              <td style="text-align:right">${b.hEnc} h</td>
+              <td style="text-align:right">${b.hAuto} h</td>
+              <td style="text-align:right"><b style="color:${b.hNotValid ? 'var(--warn)' : 'inherit'}">${b.hNotValid} h</b></td>
             </tr>`).join('')}
           ${bilan.length > 1 ? `<tr style="font-weight:700;border-top:2px solid var(--border)">
               <td>Total</td>
               <td style="text-align:right">${bTot.total}</td>
-              <td style="text-align:right">${bTot.covered}</td>
-              <td style="text-align:right">${bTot.manque}</td>
-              <td style="text-align:right">${bTot.sansEnc} <span class="muted">(${bTot.unsupH} h)</span></td>
-              <td style="text-align:right">${bTot.partial}</td>
-              <td style="text-align:right">${bTot.arbitrer}</td>
-              <td style="text-align:right">${bTot.hours} h</td>
+              <td style="text-align:right">${bTot.hoursAll} h</td>
+              <td style="text-align:right">${bTot.nEnc}</td>
+              <td style="text-align:right">${bTot.hEnc} h</td>
+              <td style="text-align:right">${bTot.hAuto} h</td>
+              <td style="text-align:right">${bTot.hNotValid} h</td>
             </tr>` : ''}
           </tbody>
         </table>
         </div>
-        <p class="muted" style="margin:8px 0 0"><b>total / partiel</b> : mode d'encadrement du projet (defini a l'onglet Agendas). <b>Manque</b> : seances sous le minimum d'encadrants alors qu'un encadrement est attendu (rouge). <b>En autonomie</b> : seances laissees sans encadrant (les etudiants travaillent seuls) — volontairement, ou par manque de disponibilite sur un projet en encadrement partiel ; pour ces projets, heures effectives / cible. <b>Partielles</b> : au moins un encadrant affecte n'est libre que sur une partie de la seance. <b>A arbitrer</b> : au moins 2 encadrants eligibles libres sur toute la seance. <b>Heures affectees</b> : somme (nb encadrants &times; duree). Les seances marquees <b>« a deplacer »</b> restent visibles (comptees dans <b>Seances</b>, listees dans les bilans par seance et par encadrant) mais ne comptent pas comme couvertes, ni dans les heures affectees, ni dans le total de seances de chaque encadrant.</p>
+        <p class="muted" style="margin:8px 0 0"><b>total / partiel</b> : mode d'encadrement du projet (défini à l'onglet Agendas). Ce bilan ne compte que les séances <b>« marquées projet »</b> (intitulé contenant le mot « projet »). <b>Séances / Heures</b> : ces séances et leur durée. <b>Séances / Heures encadrées</b> : celles qui ont au moins un encadrant (une séance compte une fois, quel que soit le nombre d'encadrants). <b>Heures en autonomie</b> : séances laissées sans encadrant. <b>Heures non validées</b> : séances dont l'encadrement n'est pas coché « validé ». Les séances <b>« à déplacer »</b> sont comptées dans <b>Séances / Heures</b> uniquement.</p>
         ` : '<p class="muted">Ajoutez un agenda « projet ».</p>'}
       </div>
 
@@ -1101,29 +1094,27 @@
     const nValide = (ev.validated || []).length;
     const totalH = Math.round(T.reduce((x, t) => x + (ev.load[t.id] || 0), 0) * 10) / 10;
 
+    // uniquement les séances « marquées projet » (intitulé contenant le mot « projet »)
+    const r1 = (x) => Math.round(x * 10) / 10;
+    const sumH = (arr) => r1(arr.reduce((x, s) => x + s.hours, 0));
+    const hasEncP = (s) => (a[s.id] || []).length > 0 || !!altOf(s);
     const bilan = projects.map((p) => {
-      // les seances « a deplacer » restent visibles (comptees dans « Seances »)
-      // mais ne comptent ni comme couvertes, ni dans les heures affectees, ni
-      // dans les totaux par encadrant.
-      const all = sessions.filter((s) => s.projectId === p.id);
+      const all = sessions.filter((s) => s.projectId === p.id && PE.isProjetText(s.label));
       const ps = all.filter((s) => !tmSet[s.id]);
-      let hrs = 0;
-      ps.forEach((s) => { hrs += (a[s.id] || []).length * s.hours; });
+      const enc = ps.filter((s) => !noSupSet[s.id] && hasEncP(s));
       return {
         name: p.name,
         sup: ev.supervisionOf[p.id] || (p.supervision === 'partial' ? 'partial' : 'full'),
-        total: all.length,
+        total: all.length, hoursAll: sumH(all),
         toMove: all.filter((s) => tmSet[s.id]).length,
-        covered: ps.filter(isCovered).length,
-        manque: ps.filter((s) => unfSet[s.id]).length,
-        sansEnc: ps.filter((s) => noSupSet[s.id]).length,
-        sansEncValid: ps.filter((s) => noSupSet[s.id] && vSet[s.id]).length,
-        unsupH: Math.round((ev.unsupHours[p.id] || 0) * 10) / 10,
-        unsupTarget: Math.round((ev.unsupTarget[p.id] || 0) * 10) / 10,
-        partial: ps.filter((s) => (ev.partial[s.id] || []).length).length,
-        hours: Math.round(hrs * 10) / 10
+        nEnc: enc.length, hEnc: sumH(enc),
+        hAuto: sumH(ps.filter((s) => noSupSet[s.id])),
+        hNotValid: sumH(ps.filter((s) => !vSet[s.id]))
       };
     });
+    const bT = bilan.reduce((x, b) => ({ total: x.total + b.total, hoursAll: r1(x.hoursAll + b.hoursAll), nEnc: x.nEnc + b.nEnc,
+      hEnc: r1(x.hEnc + b.hEnc), hAuto: r1(x.hAuto + b.hAuto), hNotValid: r1(x.hNotValid + b.hNotValid) }),
+      { total: 0, hoursAll: 0, nEnc: 0, hEnc: 0, hAuto: 0, hNotValid: 0 });
 
     const statusOf = (s) => {
       if (tmSet[s.id]) return { t: 'a deplacer', c: 'st-warn' };
@@ -1316,16 +1307,17 @@
       </p>
 
       <h2>Bilan par projet</h2>
-      <table><thead><tr><th>Projet</th><th>Encadrement</th><th class="r">Seances</th><th class="r">Couvertes</th><th class="r">Manque</th><th class="r">En autonomie</th><th class="r">Partielles</th><th class="r">Heures affectees</th></tr></thead><tbody>
+      <table><thead><tr><th>Projet</th><th>Encadrement</th><th class="r">Séances</th><th class="r">Heures</th><th class="r">Séances encadrées</th><th class="r">Heures encadrées</th><th class="r">Heures en autonomie</th><th class="r">Heures non validées</th></tr></thead><tbody>
       ${bilan.map((b) => `<tr>
         <td><span class="sw" style="background:${(projects.find((p) => p.name === b.name) || {}).color || '#999'}"></span> ${esc(b.name)}</td>
         <td>${b.sup === 'partial' ? 'partiel' : 'total'}</td>
-        <td class="r">${b.total}${b.toMove ? ' <span class="muted">(dont ' + b.toMove + ' à déplacer)</span>' : ''}</td><td class="r">${b.covered}</td>
-        <td class="r ${b.manque ? 'st-bad' : ''}">${b.manque}</td>
-        <td class="r ${b.sansEnc ? 'st-neutral' : ''}">${b.sansEnc}${(b.sup === 'partial' || b.unsupTarget > 0) ? ' (' + b.unsupH + ' h / ' + b.unsupTarget + ' h)' : ''}</td>
-        <td class="r ${b.partial ? 'st-warn' : ''}">${b.partial}</td>
-        <td class="r">${b.hours} h</td></tr>`).join('')}
+        <td class="r">${b.total}${b.toMove ? ' <span class="muted">(dont ' + b.toMove + ' à déplacer)</span>' : ''}</td>
+        <td class="r">${b.hoursAll} h</td><td class="r">${b.nEnc}</td><td class="r">${b.hEnc} h</td>
+        <td class="r ${b.hAuto ? 'st-neutral' : ''}">${b.hAuto} h</td>
+        <td class="r ${b.hNotValid ? 'st-warn' : ''}">${b.hNotValid} h</td></tr>`).join('')}
+      ${bilan.length > 1 ? `<tr class="tot"><td>Total</td><td></td><td class="r">${bT.total}</td><td class="r">${bT.hoursAll} h</td><td class="r">${bT.nEnc}</td><td class="r">${bT.hEnc} h</td><td class="r">${bT.hAuto} h</td><td class="r">${bT.hNotValid} h</td></tr>` : ''}
       </tbody></table>
+      <p class="muted">Séances « marquées projet » (intitulé contenant le mot « projet »). Heures encadrées : séances avec au moins un encadrant (chaque séance compte une fois). Heures non validées : encadrement non coché « validé ».</p>
 
       <h2>Bilan par seance</h2>
       <table class="fixed"><colgroup><col style="width:11%"><col style="width:7.5%"><col style="width:5%"><col style="width:11%"><col style="width:17%"><col style="width:13%"><col style="width:26%"><col style="width:9.5%"></colgroup>

@@ -122,6 +122,11 @@ d'événements, le nombre de **séances** et le total d'**heures**. Agenda ensei
 séances de projet affectées et heures encadrées (avec la cible). Agenda projet : séances
 et durée totale, dont heures encadrées, séances en autonomie et séances « à déplacer »
 (non comptées), d'après l'affectation courante.
+La colonne **« Heures "projet" »** donne, pour **tous** les agendas (enseignants comme projets),
+la durée totale (et le nombre) des événements dont l'intitulé contient le mot « projet »
+(sans tenir compte de la casse ni des accents ; « Projet_4h » compte), sur la plage de dates
+courante. Les événements « journée entière » et les blocs plus longs que la durée max d'une
+séance sont ignorés.
 
 ### 3. Onglet *Périodes communes*
 Cochez ≥ 2 agendas — seuls les **agendas actifs** (onglet *Agendas*) sont proposés ;
@@ -147,15 +152,16 @@ L'en-tête du résultat rappelle les critères utilisés (jours · plages · dur
 s'écartent de la durée cible.
 
 **Bilan par projet** : un tableau récapitulatif, une ligne par projet (badge
-*total* / *partiel*, + ligne *Total* si plusieurs projets) :
-- *Séances*, *Couvertes* ;
-- *Manque* (séances sous le minimum alors qu'un encadrement est attendu — rouge) ;
-- *En autonomie* : nombre de séances laissées en autonomie (sans encadrant) ; pour un projet
-  *partiel*, aussi `heures effectives / cible` (orange si la cible est dépassée) ;
-- *Partielles* (au moins un encadrant affecté n'est libre que sur une partie de
-  la séance) ;
-- *À arbitrer* (au moins 2 encadrants éligibles libres sur toute la séance) ;
-- *Heures affectées* (somme `nb encadrants × durée` sur les séances du projet).
+*total* / *partiel*, + ligne *Total* si plusieurs projets). Il ne compte que les séances
+**« marquées projet »** (intitulé contenant le mot « projet », casse et accents ignorés) :
+- *Séances* et *Heures* : nombre et durée de ces séances (y compris celles « à déplacer ») ;
+- *Séances encadrées* et *Heures encadrées* : séances qui ont au moins un encadrant
+  (une séance compte une fois, quel que soit le nombre d'encadrants) ;
+- *Heures en autonomie* : séances laissées sans encadrant ;
+- *Heures non validées* : séances dont l'encadrement n'est pas coché « validé » (autonomie non
+  validée comprise).
+Les séances « à déplacer » ne figurent que dans *Séances* / *Heures*. Le même tableau est repris
+dans le rapport PDF.
 
 **Équipe par projet & poids des encadrants** : un tableau projets × enseignants,
 plus une colonne **En autonomie**. Chaque case a une **coche** (« concerné par

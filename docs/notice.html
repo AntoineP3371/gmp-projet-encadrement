@@ -276,6 +276,9 @@
     d'événements, de <b>séances</b> et d'<b>heures</b> : séances affectées et heures encadrées pour un
     encadrant (avec sa cible) ; séances et durée totale pour un projet (dont heures encadrées et séances en
     autonomie).</li>
+    <li>La colonne <span class="ui">Heures « projet »</span> donne, pour chaque agenda (encadrant ou projet), la
+    durée totale — et le nombre — des événements dont l'intitulé contient le mot « projet » (casse et accents
+    ignorés), sur la plage de dates courante.</li>
     <li><span class="ui">Exporter CSV</span> pour retravailler la liste dans un tableur.</li>
   </ul>
 </section>
@@ -315,10 +318,11 @@
   couvertes, manque encadrant, en autonomie, partielles, à arbitrer, heures affectées.</p>
 
   <h3>Bilan par projet</h3>
-  <p>Un tableau, une ligne par projet : <em>Séances</em>, <em>Couvertes</em>, <em>Manque</em> (sous le
-  minimum alors qu'un encadrement est attendu — rouge), <em>En autonomie</em> (pour un projet partiel :
-  <code>heures effectives / cible</code>), <em>Partielles</em>, <em>À arbitrer</em> (≥ 2 encadrants
-  éligibles libres sur toute la séance), <em>Heures affectées</em>.</p>
+  <p>Un tableau, une ligne par projet, qui ne compte que les séances <b>« marquées projet »</b> (intitulé
+  contenant le mot « projet », casse et accents ignorés) : <em>Séances</em> et <em>Heures</em> ; <em>Séances
+  encadrées</em> et <em>Heures encadrées</em> (au moins un encadrant, chaque séance comptée une fois) ;
+  <em>Heures en autonomie</em> ; <em>Heures non validées</em> (encadrement non coché « validé »). Les séances
+  « à déplacer » ne sont comptées que dans <em>Séances</em> / <em>Heures</em>. Même tableau dans le rapport PDF.</p>
 
   <h3>Équipe par projet &amp; poids des encadrants</h3>
   <p>Une matrice projets × enseignants, plus une colonne <span class="ui">En autonomie</span>. Chaque case

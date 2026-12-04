@@ -354,6 +354,12 @@
     return +src.unsupHours || 0;
   };
 
+  /* Un intitulé est « marqué projet » s'il contient le mot « projet » (casse et accents ignorés ;
+     « Projet_4h », « projets » comptent). */
+  PE.isProjetText = function (t) {
+    return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().indexOf('projet') !== -1;
+  };
+
   /* Project sessions = every event coming from a project calendar, except
      all-day items and blocks longer than `sessionMaxH` h (Pronote emits school
      holidays / multi-day markers as ordinary timed events — those are not

@@ -58,6 +58,34 @@
     return out;
   }
 
+  /* Heures « projet » : durée totale des événements de l'agenda dont l'intitulé
+     contient le mot « projet » (sans tenir compte des accents ni de la casse ;
+     « Projet_4h », « SAE - projets » comptent), dans la plage de dates choisie.
+     Valable pour tous les agendas (enseignants comme projets). Les événements
+     « journée entière » et les blocs plus longs que la durée max d'une séance
+     (jours fériés, marqueurs multi-jours) sont ignorés, comme pour les séances. */
+  function projetHoursBySource(srcs) {
+    const from = +new Date(PE.state.range.from);
+    const to = +new Date(PE.state.range.to + 'T23:59:59');
+    const maxH = (+PE.state.scheduling.options.sessionMaxH) || 12;
+    const out = {};
+    srcs.forEach((src) => {
+      let n = 0, h = 0;
+      (src.events || []).forEach((e) => {
+        if (e.allDay) return;
+        const st = +new Date(e.start);
+        if (st < from || st > to) return;
+        if (!PE.isProjetText(e.summary)) return;
+        const hrs = PE.util.hours(e.start, e.end);
+        if (hrs <= 0 || hrs > maxH + 1e-9) return;
+        n++; h += hrs;
+      });
+      out[src.id] = { n, h };
+    });
+    return out;
+  }
+  PE.projetHoursBySource = projetHoursBySource;
+
   function render(root) {
     const f = PE.state.planning;
     const srcs = PE.sortedSources();
@@ -66,6 +94,9 @@
       && (f.type === 'all' || s.type === f.type)
       && (!Array.isArray(f.sources) || f.sources.indexOf(s.id) !== -1));
     const totals = totalsBySource(shownSrcs);
+    const pj = projetHoursBySource(shownSrcs);
+    const pjSum = (type) => shownSrcs.filter((s) => s.type === type).reduce((a, s) => ({ n: a.n + pj[s.id].n, h: a.h + pj[s.id].h }), { n: 0, h: 0 });
+    const pjT = pjSum('teacher'), pjP = pjSum('project');
     const evCount = {}; evs.forEach((e) => { evCount[e.sourceId] = (evCount[e.sourceId] || 0) + 1; });
     const sumT = shownSrcs.filter((s) => s.type === 'teacher').reduce((a, s) => ({ n: a.n + totals[s.id].n, h: a.h + totals[s.id].h }), { n: 0, h: 0 });
     const sumP = shownSrcs.filter((s) => s.type === 'project').reduce((a, s) => ({ n: a.n + totals[s.id].n, h: a.h + totals[s.id].h }), { n: 0, h: 0 });
@@ -110,20 +141,21 @@
       ${shownSrcs.length ? `<div class="panel">
         <h2>Totaux par agenda</h2>
         <div style="overflow:auto"><table class="grid">
-          <thead><tr><th>Agenda</th><th style="text-align:right">Événements</th><th style="text-align:right">Séances</th><th style="text-align:right">Heures</th><th>Détail</th></tr></thead>
+          <thead><tr><th>Agenda</th><th style="text-align:right">Événements</th><th style="text-align:right">Séances</th><th style="text-align:right">Heures</th><th style="text-align:right" title="Durée totale des événements dont l'intitulé contient le mot « projet » (plage de dates courante)">Heures « projet »</th><th>Détail</th></tr></thead>
           <tbody>
           ${shownSrcs.map((s) => { const t = totals[s.id] || { n: 0, h: 0, detail: '' }; return `<tr>
             <td><span class="dot" style="background:${s.color}"></span> ${U.esc(s.name)} <span class="badge ${s.type}">${s.type === 'teacher' ? 'ens.' : 'proj.'}</span></td>
             <td style="text-align:right">${evCount[s.id] || 0}</td>
             <td style="text-align:right"><b>${t.n}</b></td>
             <td style="text-align:right"><b>${fmtH(t.h)}</b></td>
+            <td style="text-align:right" class="pl-pj" data-src="${s.id}"><b>${fmtH(pj[s.id].h)}</b> <span class="muted">(${pj[s.id].n})</span></td>
             <td class="muted">${t.detail}</td></tr>`; }).join('')}
           ${(sumT.n || sumP.n) && shownSrcs.some((s) => s.type === 'teacher') && shownSrcs.some((s) => s.type === 'project') ? `
-          <tr style="font-weight:700;border-top:2px solid var(--border)"><td>Total enseignants (affecté)</td><td></td><td style="text-align:right">${sumT.n}</td><td style="text-align:right">${fmtH(sumT.h)}</td><td></td></tr>
-          <tr style="font-weight:700"><td>Total projets</td><td></td><td style="text-align:right">${sumP.n}</td><td style="text-align:right">${fmtH(sumP.h)}</td><td></td></tr>` : ''}
+          <tr style="font-weight:700;border-top:2px solid var(--border)"><td>Total enseignants (affecté)</td><td></td><td style="text-align:right">${sumT.n}</td><td style="text-align:right">${fmtH(sumT.h)}</td><td style="text-align:right">${fmtH(pjT.h)} <span class="muted">(${pjT.n})</span></td><td></td></tr>
+          <tr style="font-weight:700"><td>Total projets</td><td></td><td style="text-align:right">${sumP.n}</td><td style="text-align:right">${fmtH(sumP.h)}</td><td style="text-align:right">${fmtH(pjP.h)} <span class="muted">(${pjP.n})</span></td><td></td></tr>` : ''}
           </tbody>
         </table></div>
-        <p class="muted" style="margin:8px 0 0"><b>Enseignant</b> : séances de projet affectées et heures encadrées (affectation courante). <b>Projet</b> : séances du projet et leur durée totale. <b>Événements</b> : lignes de l'agenda visibles dans la liste ci-dessous.</p>
+        <p class="muted" style="margin:8px 0 0"><b>Enseignant</b> : séances de projet affectées et heures encadrées (affectation courante). <b>Projet</b> : séances du projet et leur durée totale. <b>Événements</b> : lignes de l'agenda visibles dans la liste ci-dessous. <b>Heures « projet »</b> : durée totale (et nombre) des événements de l'agenda dont l'intitulé contient le mot « projet », sur la plage de dates courante — pour les agendas enseignants comme projets.</p>
       </div>` : ''}
 
       <div id="pl-list">
