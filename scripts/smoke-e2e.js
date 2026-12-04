@@ -781,6 +781,31 @@ function attach(win, deps) {
       })()`);
       console.log('SMOKE-E2E-PERSIST ' + persist);
 
+      // séance dans l'agenda d'un encadrant : « encadrement assuré », plus de « aucun encadrant disponible »
+      const covered = await win.webContents.executeJavaScript(`(async () => {
+        const PE = window.PE; const sch = PE.state.scheduling; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        sch.toMove = {}; sch.noSup = {}; sch.validated = {}; sch.locked = {}; sch.agendaOptOut = {}; sch.lastResult = null;
+        const sess = PE.sessions()[0];
+        const src = PE.sourcesOfType('teacher').filter((x) => x.enabled !== false)[0];
+        const saved = src.events;
+        // l'agenda de l'encadrant contient la séance -> il est occupé (donc pas « disponible ») sur ce créneau
+        src.events = [{ start: sess.start, end: sess.end, summary: sess.label }];
+        PE.setTab('scheduling'); PE.rerender(); await wait(300);
+        const row = Array.from(document.querySelectorAll('#view table.grid tbody tr')).find((tr) => tr.querySelector('select.swap[data-sid="' + sess.id + '"]'));
+        const cell = row && row.querySelector('.dispo-cell');
+        const affOk = !!cell && /encadrement assuré/.test(cell.textContent) && !/aucun encadrant eligible disponible/.test(cell.textContent);
+        PE.setTab('calendar'); PE.rerender(); await wait(300);
+        const blk = Array.from(document.querySelectorAll('.cxblk')).find((b) => b.querySelector('.cx-enc-rm[data-sid="' + sess.id + '"]'));
+        const calOk = !!blk && /encadrement assuré/.test(blk.querySelector('.cx-disp').textContent)
+          && !/aucun encadrant éligible disponible/.test(blk.querySelector('.cx-disp').textContent);
+        const html = PE.views.scheduling._report();
+        const pdfOk = /Encadrement assuré/.test(html);
+        // sans l'agenda : le message habituel peut revenir (cas de contrôle)
+        src.events = saved; sch.locked = {}; sch.lastResult = null; PE.save(); PE.rerender(); await wait(150);
+        return JSON.stringify({ affOk: affOk, calOk: calOk, pdfOk: pdfOk, errors: window.__errors.length });
+      })()`);
+      console.log('SMOKE-E2E-COVERED ' + covered);
+
       // Calendrier : en-tête fixe, barre horizontale permanente au-dessus des colonnes,
       // défilement vertical limité à la grille
       const calScroll = await win.webContents.executeJavaScript(`(async () => {

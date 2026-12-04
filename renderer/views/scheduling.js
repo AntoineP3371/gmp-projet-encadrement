@@ -721,13 +721,17 @@
       .filter((b) => b.why)
       .slice(0, 8);
 
-    const dispoCell = (list.length ? list.map((x) => {
+    // encadrant(s) affecté(s) dont l'agenda contient déjà la séance : l'encadrement est assuré
+    const coveredNames = arr.filter((tid) => teacherHasSessionInAgenda(byTeacher[tid], s)).map((tid) => byTeacher[tid].name);
+    const coveredTxt = coveredNames.length
+      ? '<span class="agenda-ok">✓ encadrement assuré : ' + U.esc(coveredNames.join(' + ')) + ' (dans son agenda)</span>' : '';
+    const dispoCell = coveredTxt + (coveredTxt && list.length ? '<br>' : '') + (list.length ? list.map((x) => {
       const color = byTeacher[x.tid] ? byTeacher[x.tid].color : '#999';
       const slots = x.full ? '' : ' <span class="muted">' + fmtSlots(covFor(x.tid, s).free) + '</span>';
       const why = x.full ? '' : (reason(x.tid, s) ? ' <span class="muted">— ' + U.esc(reason(x.tid, s)) + '</span>' : '');
       const soft = x.soft ? ' <span class="muted">(a eviter)</span>' : '';
       return `<span class="avail-item ${x.full ? '' : 'part'}${x.soft ? ' soft' : ''}"><span class="dot" style="background:${color}"></span>${U.esc(x.name)}&nbsp;${fmtH(x.hours)}${x.full ? '' : ' ⚠' + slots}${why}${soft}</span>`;
-    }).join('') : '<span class="muted">aucun encadrant eligible disponible</span>')
+    }).join('') : (coveredTxt ? '' : '<span class="muted">aucun encadrant eligible disponible</span>'))
       + (blocked.length ? `<div class="avail-blocked muted">non dispo : ${blocked.map((b) => U.esc(b.t.name) + ' <span class="muted">(' + U.esc(b.why) + ')</span>').join(', ')}</div>` : '');
 
     const eligT = T.filter((t) => PE.isEligible(s.projectId, t.id));
@@ -1204,12 +1208,16 @@
       const list = ev.availList[s.id] || [];
       const shown = {};
       list.forEach((x) => { shown[x.tid] = 1; });
+      const covered = (a[s.id] || []).filter((tid) => teacherHasSessionInAgenda(byTeacher[tid], s));
+      covered.forEach((tid) => { shown[tid] = 1; });
+      const coveredTxt = covered.length
+        ? '<div class="dl"><b>✓ Encadrement assuré</b> : ' + covered.map((tid) => esc(byTeacher[tid].name)).join(' + ') + ' (dans son agenda)</div>' : '';
       const blocked = T.filter((t) => PE.isEligible(s.projectId, t.id) && !shown[t.id])
         .map((t) => ({ t: t, why: reasonPdf(t.id, s) })).filter((b) => b.why).slice(0, 8);
       const blockedTxt = blocked.length
         ? '<div class="dl bl"><b>Non dispo</b> : ' + blocked.map((b) => esc(b.t.name) + ' (' + esc(b.why) + ')').join(' ; ') + '</div>'
         : '';
-      if (!list.length) return (blockedTxt ? '' : '<span class="muted">aucun encadrant eligible disponible</span>') + blockedTxt;
+      if (!list.length) return coveredTxt + ((blockedTxt || coveredTxt) ? '' : '<span class="muted">aucun encadrant eligible disponible</span>') + blockedTxt;
       // disponibles sur toute la séance : une seule ligne (liste compacte) ;
       // partiels : une ligne chacun, car le créneau couvert et le motif comptent.
       const full = list.filter((x) => x.full).map((x) => esc(x.name));
@@ -1219,7 +1227,7 @@
         const why = reasonPdf(x.tid, s) ? ' — ' + esc(reasonPdf(x.tid, s)) : '';
         return '<div class="dl part"><b>' + esc(x.name) + '</b> ' + fmtH(x.hours) + ' ⚠' + slots + why + '</div>';
       }).join('');
-      return fullTxt + partTxt + blockedTxt;
+      return coveredTxt + fullTxt + partTxt + blockedTxt;
     };
 
     const allSessions = sessions.slice().sort((x, y) => (x.start < y.start ? -1 : 1));

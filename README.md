@@ -303,6 +303,11 @@ décocher l'autonomie lève la validation.
 - n'est jamais comptée « manque », même sous le minimum ;
 - s'affiche sur fond vert, statut *validé*, dans la Répartition et le rapport.
 
+**Encadrement assuré par l'agenda** : quand un encadrant affecté a la séance dans son agenda,
+la colonne *Disponibilités* (Affectation, bloc du Calendrier, rapport PDF) indique
+« ✓ encadrement assuré : NOM (dans son agenda) » au lieu de « aucun encadrant éligible
+disponible » (cet encadrant est forcément occupé sur le créneau puisqu'il y est déjà).
+
 **Modifier l'équipe de la séance** (ajouter, retirer ou remplacer un encadrant — dans
 Affectation comme dans Calendrier —, ou saisir un « autre encadrant ») **retire la coche
 « encadrement validé »** : il faut revalider.

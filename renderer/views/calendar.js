@@ -234,6 +234,9 @@
           + `<button type="button" class="cx-enc-rm" data-sid="${s.id}" data-tid="${tid}" title="retirer">&times;</button></span>`;
       }).join('') + (alt ? `<span class="cx-enc-chip alt"><span class="dot" style="background:#94a3b8"></span>${U.esc(alt)} <span class="muted">(hors liste)</span></span>` : '');
 
+      const coveredNames = arr.filter((tid) => matched[tid]).map((tid) => (byT[tid] ? byT[tid].name : tid));
+      const coveredTxt = coveredNames.length
+        ? '<span class="cx-agenda-ok">✓ encadrement assuré : ' + U.esc(coveredNames.join(' + ')) + ' (dans son agenda)</span> ' : '';
       const pc = (PE.sourcesOfType('project').find((p) => p.id === s.projectId) || {}).color || '#999';
       const marks = anyMatched ? '<span class="badge ok" title="séance présente dans l\'agenda de l\'encadrant affecté">agenda&nbsp;✓</span> ' : '';
       const badgeCls = st.c === 'ok' ? 'ok' : st.c === 'danger' ? 'danger' : st.c === 'warn' ? 'warn' : '';
@@ -251,7 +254,7 @@
       return `<div class="cxblk ${cls}"${tint}>${bands}
         <div class="t" title="${U.esc(s.project + ' — ' + s.label)}"><span class="dot" style="background:${pc}"></span>${U.esc(s.label)} ${marks}<span class="badge ${badgeCls}">${st.t}</span></div>
         <div class="m">${U.esc(s.location || 'salle ?')} · ${U.fmtRange(s.start, s.end)}${comment ? ' · 💬 ' + U.esc(comment) : ''}</div>
-        <div class="cx-disp">${avail || '<span class="muted">aucun encadrant éligible disponible</span>'}${blocked ? ' <span class="muted">— indispo :</span> ' + blocked : ''}</div>
+        <div class="cx-disp">${coveredTxt}${avail || (coveredTxt ? '' : '<span class="muted">aucun encadrant éligible disponible</span>')}${blocked ? ' <span class="muted">— indispo :</span> ' + blocked : ''}</div>
         <div class="cx-enc">${encChips || '<span class="muted">—</span>'}
           <select class="cx-add" data-sid="${s.id}"><option value="">+ encadrant…</option>${addOptions(s)}</select></div>
         <div class="cx-ctrls">
