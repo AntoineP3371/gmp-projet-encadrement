@@ -303,6 +303,17 @@ décocher l'autonomie lève la validation.
 - n'est jamais comptée « manque », même sous le minimum ;
 - s'affiche sur fond vert, statut *validé*, dans la Répartition et le rapport.
 
+**Modifier l'équipe de la séance** (ajouter, retirer ou remplacer un encadrant — dans
+Affectation comme dans Calendrier —, ou saisir un « autre encadrant ») **retire la coche
+« encadrement validé »** : il faut revalider.
+
+**Sauvegarde** : le projet (agendas, réglages, toutes les affectations validées ou non) est
+enregistré automatiquement dans `%APPDATA%\Encadrement projet\project.json`, y compris le
+dernier changement à la fermeture de la fenêtre ; *Exporter* écrit la même chose
+(`scheduling.assignments` = toutes les affectations). Le test e2e (`npx electron . --smoke`) utilise
+un dossier de données temporaire et ne touche plus au vrai projet ; si un état vide venait
+à remplacer un projet non vide, l'ancien est gardé dans `project.avant-effacement.json`.
+
 Recliquer le bouton lève le blocage. À un niveau plus fin, chaque encadrant
 d'une séance porte un bouton `○` / `✓` qui **verrouille ce seul encadrant** (même
 effet qu'un choix manuel : conservé au prochain calcul) sans figer toute la

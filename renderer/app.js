@@ -132,6 +132,12 @@
     s.scheduling.balanceMetric = dsch.balanceMetric === 'sessions' ? 'sessions' : 'hours';
     if (['session', 'project', 'teacher'].indexOf(dsch.view) !== -1) s.scheduling.view = dsch.view;
     if (dsch.lastResult) s.scheduling.lastResult = dsch.lastResult;
+    // affectations enregistrées à part (export / sauvegarde) : restaurées si le résultat détaillé manque
+    if (dsch.assignments && typeof dsch.assignments === 'object' && !Array.isArray(dsch.assignments)) {
+      if (!s.scheduling.lastResult || !s.scheduling.lastResult.assignments) {
+        s.scheduling.lastResult = Object.assign({}, s.scheduling.lastResult, { assignments: dsch.assignments });
+      }
+    }
     s.scheduling.teams = (dsch.teams && typeof dsch.teams === 'object' && !Array.isArray(dsch.teams)) ? dsch.teams : {};
     // teams cell = { on: bool, w: number }. Accept the older forms too :
     //   [tid, ...]            (array of members)
@@ -187,13 +193,29 @@
 
   PE.state = PE.DEFAULT_STATE();
 
-  PE.serialize = function () { return JSON.parse(JSON.stringify(PE.state)); };
+  /* Sauvegarde / export du projet : l'état complet, avec en plus `scheduling.assignments`
+     = TOUTES les affectations courantes (séance -> encadrants), validées ou non. */
+  PE.serialize = function () {
+    const out = JSON.parse(JSON.stringify(PE.state));
+    const asg = PE.state && PE.state.scheduling && PE.state.scheduling.lastResult && PE.state.scheduling.lastResult.assignments;
+    if (asg) out.scheduling.assignments = JSON.parse(JSON.stringify(asg));
+    return out;
+  };
 
   let saveTimer = null;
+  let savePending = false;
   PE.save = function () {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { window.api.saveProject(PE.serialize()); }, 350);
+    savePending = true;
+    saveTimer = setTimeout(() => { savePending = false; window.api.saveProject(PE.serialize()); }, 350);
   };
+  // fermeture de la fenêtre avec un changement pas encore écrit : on l'enregistre tout de suite (synchrone)
+  if (typeof window.addEventListener === 'function') window.addEventListener('beforeunload', () => {
+    if (savePending && window.api.saveProjectSync) {
+      clearTimeout(saveTimer); savePending = false;
+      try { window.api.saveProjectSync(PE.serialize()); } catch (_) { /* ignore */ }
+    }
+  });
 
   /* ---------------- derived data ---------------- */
   /* Alphabetical by name (accent- and case-insensitive, natural number
@@ -500,8 +522,15 @@
         if (sch.validated) delete sch.validated[sid];
       }
     },
+    /* Toute modification de l'équipe d'une séance (ajout, retrait, remplacement) retire la
+       coche « encadrement validé » : il faut la revalider. */
+    unvalidate(sid) {
+      const v = PE.state.scheduling.validated;
+      if (v) delete v[sid];
+    },
     addTeacher(sid, tid) {
       const sch = PE.state.scheduling;
+      PE.sched.unvalidate(sid);
       PE.sched.clearOptOut(sid, tid);
       if (sch.noSup && sch.noSup[sid]) {
         delete sch.noSup[sid];
@@ -517,6 +546,7 @@
       if (a[sid]) a[sid] = a[sid].filter((x) => x !== tid);
       PE.sched.unlock(sid, tid);
       PE.sched.optOut(sid, tid);
+      PE.sched.unvalidate(sid);
     },
     /* Retrait volontaire d'un encadrant : s'il figure dans son agenda, on ne le
        réaffecte pas automatiquement (voir PE.applyAgendaMatches). */
@@ -587,7 +617,10 @@
         if (cur.indexOf(t.id) !== -1 && locked && !(sch.noSup || {})[s.id]) return;
         // l'agenda de l'encadrant fait foi : la séance n'est plus « en autonomie »
         // (une autonomie validée tombe avec ; un encadrement validé est conservé).
+        // ajout automatique (pas une modification de l'utilisateur) : un encadrement validé le reste
+        const wasValid = !!(sch.validated || {})[s.id] && !(sch.noSup || {})[s.id];
         PE.sched.addTeacher(s.id, t.id);
+        if (wasValid) sch.validated[s.id] = true;
         changed = true;
       });
     });

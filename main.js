@@ -3,12 +3,21 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { fetchText, parseICS } = require('./lib/ical');
 const { buildTemplateBuffer, parseWorkbook } = require('./lib/xlsx');
 const { REPORT_PDF_OPTIONS } = require('./lib/report-pdf');
 
 const APP_NAME = 'Encadrement projet';
 app.setName(APP_NAME);
+
+/* Le test e2e (--smoke) travaille dans un dossier de données TEMPORAIRE : il ne doit jamais
+   lire ni écraser le vrai project.json de l'utilisateur (le test finit par tout effacer). */
+if (process.argv.includes('--smoke')) {
+  const smokeDir = path.join(os.tmpdir(), 'encadrement-projet-smoke');
+  try { fs.rmSync(smokeDir, { recursive: true, force: true }); } catch (_) { /* ignore */ }
+  app.setPath('userData', smokeDir);
+}
 
 let win = null;
 
@@ -71,13 +80,30 @@ ipcMain.handle('project:load', async () => {
   }
 });
 
+/* Écrit le projet. Garde-fou : si le nouvel état n'a plus aucun agenda alors que le fichier
+   actuel en contient, l'ancien fichier est conservé dans project.avant-effacement.json. */
+function writeProject(data) {
+  try {
+    if (fs.existsSync(projectPath) && data && Array.isArray(data.sources) && !data.sources.length) {
+      const cur = JSON.parse(fs.readFileSync(projectPath, 'utf8'));
+      if (cur && Array.isArray(cur.sources) && cur.sources.length) {
+        fs.copyFileSync(projectPath, path.join(path.dirname(projectPath), 'project.avant-effacement.json'));
+      }
+    }
+  } catch (_) { /* le garde-fou ne doit jamais empêcher l'enregistrement */ }
+  fs.writeFileSync(projectPath, JSON.stringify(data, null, 2), 'utf8');
+}
 ipcMain.handle('project:save', async (_e, data) => {
   try {
-    fs.writeFileSync(projectPath, JSON.stringify(data, null, 2), 'utf8');
+    writeProject(data);
     return { ok: true, path: projectPath };
   } catch (err) {
     return { ok: false, error: String((err && err.message) || err) };
   }
+});
+// enregistrement synchrone : appelé à la fermeture de la fenêtre pour ne rien perdre du dernier changement
+ipcMain.on('project:saveSync', (e, data) => {
+  try { writeProject(data); e.returnValue = true; } catch (_) { e.returnValue = false; }
 });
 
 ipcMain.handle('project:export', async (_e, data) => {

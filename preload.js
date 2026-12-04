@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
   savePdf: (opts) => ipcRenderer.invoke('pdf:save', opts),
   loadProject: () => ipcRenderer.invoke('project:load'),
   saveProject: (data) => ipcRenderer.invoke('project:save', data),
+  saveProjectSync: (data) => ipcRenderer.sendSync('project:saveSync', data),
   exportProject: (data) => ipcRenderer.invoke('project:export', data),
   importProject: () => ipcRenderer.invoke('project:import'),
   saveText: (opts) => ipcRenderer.invoke('file:saveText', opts)

@@ -178,7 +178,9 @@
   <div class="callout">
     <span class="callout-label">À noter</span>
     <b>Tout reste sur le poste.</b> Aucune donnée n'est envoyée à l'extérieur : agendas, réglages et
-    affectations sont enregistrés automatiquement dans <code>%APPDATA%\Encadrement projet\project.json</code>.
+    affectations (validées ou non) sont enregistrés automatiquement dans <code>%APPDATA%\Encadrement projet\project.json</code>
+    — y compris le dernier changement, écrit immédiatement à la fermeture de la fenêtre. Le bouton
+    <span class="ui">Exporter</span> sauvegarde la même chose (champ <code>scheduling.assignments</code> = toutes les affectations).
   </div>
 </section>
 
@@ -400,6 +402,8 @@
     Une séance validée garde exactement ses encadrants au prochain <span class="ui">Affecter
     automatiquement</span> <b>et après une mise à jour des agendas</b>, n'est jamais comptée « manque »
     (même sous le minimum), et s'affiche sur fond vert (statut « validé »). Recliquer lève le blocage.
+    <b>Modifier l'équipe de la séance</b> (ajouter, retirer ou remplacer un encadrant, saisir un « autre
+    encadrant ») <b>retire la coche</b> : il faut revalider.
     Le bouton <code>○</code>&nbsp;/&nbsp;<code>✓</code> à côté de chaque encadrant verrouille
     <b>ce seul encadrant</b> sans figer toute la séance.</li>
   </ul>

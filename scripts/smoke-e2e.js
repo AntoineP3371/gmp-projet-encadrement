@@ -744,6 +744,43 @@ function attach(win, deps) {
       })()`);
       console.log('SMOKE-E2E-CALEXPORT ' + calExport);
 
+      // modifier l'équipe d'une séance retire « encadrement validé » ; les affectations sont
+      // enregistrées (sauvegarde + export) et restaurées au rechargement
+      const persist = await win.webContents.executeJavaScript(`(async () => {
+        const PE = window.PE; const sch = PE.state.scheduling; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        sch.toMove = {}; sch.noSup = {}; sch.validated = {}; sch.locked = {}; sch.agendaOptOut = {}; sch.lastResult = null;
+        const T = PE.teacherModels(); const sess = PE.sessions();
+        const sid = sess[1].id; const t1 = T[0].id; const t2 = T[T.length - 1].id;
+        PE.sched.addTeacher(sid, t1); PE.sched.toggleValidated(sid, false);
+        const validBefore = !!sch.validated[sid];
+        PE.sched.addTeacher(sid, t2);
+        const addUnvalidates = !sch.validated[sid];
+        PE.sched.toggleValidated(sid, false);
+        PE.sched.removeTeacher(sid, t2);
+        const removeUnvalidates = !sch.validated[sid];
+        // remplacement via le menu de l'Affectation
+        PE.sched.addTeacher(sid, t2); PE.sched.toggleValidated(sid, false); PE.save();
+        PE.setTab('scheduling'); PE.rerender(); await wait(250);
+        const sel = document.querySelector('#view select.swap[data-sid="' + sid + '"][data-old="' + t2 + '"]');
+        sel.value = '__rm__'; sel.dispatchEvent(new Event('change')); await wait(250);
+        const swapUnvalidates = !sch.validated[sid];
+        // sérialisation : toutes les affectations, validées ou non
+        PE.sched.addTeacher(sid, t2);
+        const sid2 = sess[2].id; PE.sched.addTeacher(sid2, t1); PE.sched.toggleValidated(sid2, false);
+        const out = PE.serialize();
+        const saved = out.scheduling.assignments || {};
+        const serialOk = (saved[sid] || []).indexOf(t2) !== -1 && (saved[sid2] || []).indexOf(t1) !== -1;
+        // restauration par migrate, même sans lastResult
+        const copy = JSON.parse(JSON.stringify(out)); delete copy.scheduling.lastResult;
+        const back = PE.migrate(copy);
+        const restored = back.scheduling.lastResult && (back.scheduling.lastResult.assignments[sid] || []).indexOf(t2) !== -1
+          && (back.scheduling.lastResult.assignments[sid2] || []).indexOf(t1) !== -1;
+        sch.locked = {}; sch.validated = {}; sch.lastResult = null; PE.save(); PE.rerender(); await wait(150);
+        return JSON.stringify({ validBefore: validBefore, addUnvalidates: addUnvalidates, removeUnvalidates: removeUnvalidates,
+          swapUnvalidates: swapUnvalidates, serialOk: serialOk, restored: !!restored, errors: window.__errors.length });
+      })()`);
+      console.log('SMOKE-E2E-PERSIST ' + persist);
+
       // Calendrier : en-tête fixe, barre horizontale permanente au-dessus des colonnes,
       // défilement vertical limité à la grille
       const calScroll = await win.webContents.executeJavaScript(`(async () => {

@@ -945,6 +945,7 @@
     root.querySelectorAll('.alt-sup').forEach((inp) => inp.addEventListener('change', () => {
       sch.altSup = sch.altSup || {};
       const v = inp.value.trim();
+      if ((sch.altSup[inp.dataset.sid] || '') !== v) PE.sched.unvalidate(inp.dataset.sid); // équipe modifiée
       if (v) sch.altSup[inp.dataset.sid] = v; else delete sch.altSup[inp.dataset.sid];
       PE.save();
       PE.rerender();
@@ -991,6 +992,7 @@
       const a = ensureAssignments();
       a[sid] = a[sid] || [];
       const pos = a[sid].indexOf(oldT);
+      if (val && val !== oldT || val === '__rm__') PE.sched.unvalidate(sid); // équipe modifiée -> à revalider
       if (val === '__rm__') {
         if (pos !== -1) a[sid].splice(pos, 1);
         unlock(sid, oldT);
